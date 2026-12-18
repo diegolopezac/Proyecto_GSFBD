@@ -1,20 +1,20 @@
-== Prueba de los scripts PowerShell (pwsh 7.7.1) contra los mismos contenedores
+== Prueba de los scripts PowerShell (pwsh 7.7.1 en Linux) contra los mismos contenedores; <dir_prueba> = carpeta temporal de esta prueba
 > .\respaldo_postgresql.ps1
-[2026-12-18 04:39:10] PostgreSQL bdventas -> C:\...\respaldos/bdventas_20261218_043910.dump  tamaño=652355 B  duración=0.49s  código=0  estado=OK
+[2026-12-18 04:39:10] PostgreSQL bdventas -> <dir_prueba>/bdventas_20261218_043910.dump  tamaño=652355 B  duración=0.49s  código=0  estado=OK
 código de salida: 0
 > .\respaldo_mongodb.ps1
-[2026-12-18 04:39:11] MongoDB BDventas -> C:\...\respaldos/BDventas_20261218_043911.archive.gz  tamaño=2169115 B  duración=0.57s  código=0  estado=OK
+[2026-12-18 04:39:11] MongoDB BDventas -> <dir_prueba>/BDventas_20261218_043911.archive.gz  tamaño=2169115 B  duración=0.57s  código=0  estado=OK
 código de salida: 0
 > .\restaurar_prueba.ps1
 == PostgreSQL
-Respaldo: C:\...\respaldos/bdventas_20261218_043910.dump
+Respaldo: <dir_prueba>/bdventas_20261218_043910.dump
 pg_restore código=0  duración=0.53 s
 Origen    : 50000 filas, suma importe=375029059.04, índices=4
 Restaurada: 50000 filas, suma importe=375029059.04, índices=4
 RESULTADO: restauración PostgreSQL VÁLIDA
 
 == MongoDB
-Respaldo: C:\...\respaldos/BDventas_20261218_043911.archive.gz
+Respaldo: <dir_prueba>/BDventas_20261218_043911.archive.gz
 mongorestore código=0  duración=1.19 s
 Origen    : Clientes:2500 docs/2 índices, Contadores:1 docs/1 índices, Ventas:50000 docs/4 índices, VentasDesnormalizadas:50000 docs/3 índices | suma importe Ventas=378014940
 Restaurada: Clientes:2500 docs/2 índices, Contadores:1 docs/1 índices, Ventas:50000 docs/4 índices, VentasDesnormalizadas:50000 docs/3 índices | suma importe Ventas=378014940
@@ -22,7 +22,7 @@ RESULTADO: restauración MongoDB VÁLIDA
 código de salida: 0
 > .\respaldo_postgresql.ps1 -Contenedor noexiste   (falla simulada)
 Error response from daemon: No such container: noexiste
-[2026-12-18 04:39:15] PostgreSQL bdventas -> C:\...\respaldos/bdventas_20261218_043915.dump  tamaño=0 B  duración=0.05s  código=1  estado=FALLO
+[2026-12-18 04:39:15] PostgreSQL bdventas -> <dir_prueba>/bdventas_20261218_043915.dump  tamaño=0 B  duración=0.05s  código=1  estado=FALLO
 WARNING: [2026-12-18 04:39:15] ALERTA crítica: falló el respaldo de PostgreSQL bdventas (código 1)
 código de salida: 1
 > .\verificar_alertas.ps1
@@ -34,6 +34,6 @@ código de salida: 1
 código de salida (n.º de alertas): 1
 > registro_respaldos.csv
 fecha_inicio,motor,base,archivo,tamano_bytes,duracion_s,codigo_salida,sha256,estado
-2026-12-18 04:39:10,postgresql,bdventas,C:\...\respaldos/bdventas_20261218_043910.dump,652355,0.49,0,2a30890710818e4d,OK
-2026-12-18 04:39:11,mongodb,BDventas,C:\...\respaldos/BDventas_20261218_043911.archive.gz,2169115,0.57,0,f8b7d6a46e7b65ea,OK
-2026-12-18 04:39:15,postgresql,bdventas,C:\...\respaldos/bdventas_20261218_043915.dump,0,0.05,1,-,FALLO
+2026-12-18 04:39:10,postgresql,bdventas,<dir_prueba>/bdventas_20261218_043910.dump,652355,0.49,0,2a30890710818e4d,OK
+2026-12-18 04:39:11,mongodb,BDventas,<dir_prueba>/BDventas_20261218_043911.archive.gz,2169115,0.57,0,f8b7d6a46e7b65ea,OK
+2026-12-18 04:39:15,postgresql,bdventas,<dir_prueba>/bdventas_20261218_043915.dump,0,0.05,1,-,FALLO
