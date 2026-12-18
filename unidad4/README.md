@@ -8,9 +8,10 @@ Prácticas de los laboratorios 4.1 a 4.7 y del proyecto integrador (pasos 1 a 49
   `practicaPostgres` y `practicaMongo`), 4 vCPU y 15.7 GiB de RAM, 17-dic-2026
   (hora del Pacífico de México, UTC−7; las horas de `evidencias/` están en UTC).
 
-> **Pendiente antes de entregar:** el informe tiene marcadores en amarillo (fecha/equipo de cada
-> laboratorio y recuadros de captura). Hay que reemplazarlos por los datos del equipo y por capturas
-> de pantalla propias. Al abrirlo en Word, aceptar **Actualizar campos** para que se llene el índice.
+> **Pendiente antes de entregar:** el informe tiene marcadores en amarillo con la fecha y el equipo
+> de cada laboratorio. Hay que reemplazarlos por los datos del equipo de los alumnos. Las 25 capturas
+> ya están insertadas, pero muestran el entorno donde se ejecutaron las prácticas (Linux con Docker);
+> si el profesor pide capturas de la computadora propia, hay que repetir las prácticas y tomarlas ahí.
 
 ## Contenido
 
@@ -20,7 +21,7 @@ Prácticas de los laboratorios 4.1 a 4.7 y del proyecto integrador (pasos 1 a 49
 | `mongodb/` | `crea_BDventas.js` (script del docente, sin cambios), un script `.js` por laboratorio, `utilidades.js` (funciones de medición y de lectura de planes) y demos `.sh`. |
 | `automatizacion/` | Respaldo, restauración de prueba y alertas del Lab 4.7, en Bash (`.sh`) y PowerShell (`.ps1`); `crontab_ejemplo.txt` y `programar_tareas_windows.ps1`. |
 | `evidencias/` | Salidas reales de cada script (texto, CSV y logs). Son la fuente de las cifras del informe. |
-| `informe/` | Informe en Word, tablero de monitoreo (`tablero_monitoreo.png`) y el script que lo dibuja (`generar_tablero.py`, requiere `pip install matplotlib`). |
+| `informe/` | Informe en Word; tablero de monitoreo (`tablero_monitoreo.png`) y el script que lo dibuja (`generar_tablero.py`, requiere `pip install matplotlib`); capturas de terminal (`capturas/`) y el script que las genera a partir de `evidencias/` (`generar_capturas.js`, requiere Playwright y, para reducir el tamaño de los PNG, Python con Pillow). |
 
 `automatizacion/respaldos/` guarda los volcados generados por los scripts y está excluida del
 repositorio (`.gitignore`): un respaldo no debe publicarse junto con el código.
