@@ -45,7 +45,7 @@ código de salida: 2 (número de alertas)
 == 6) Programación con cron (demostración: cada minuto; se retira al terminar)
 $ crontab -l
 * * * * * automatizacion/respaldo_postgresql.sh >> automatizacion/respaldos/cron.log 2>&1
-* * * * * . ~/.bdventas.env && automatizacion/respaldo_mongodb.sh >> automatizacion/respaldos/cron.log 2>&1
+* * * * * . <archivo_credenciales> && automatizacion/respaldo_mongodb.sh >> automatizacion/respaldos/cron.log 2>&1
 $ cat respaldos/cron.log   (04:40:05)
 [2026-12-18 04:40:01] PostgreSQL bdventas -> automatizacion/respaldos/bdventas_20261218_044001.dump  tamaño=652355 B  duración=0.46s  código=0  estado=OK
 [2026-12-18 04:40:01] MongoDB BDventas -> automatizacion/respaldos/BDventas_20261218_044001.archive.gz  tamaño=2169107 B  duración=0.54s  código=0  estado=OK

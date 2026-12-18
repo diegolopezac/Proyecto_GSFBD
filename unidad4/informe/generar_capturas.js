@@ -9,7 +9,8 @@
 //
 // Uso:  node generar_capturas.js        (requiere Playwright con Chromium;
 //       si hay python3 con Pillow, reduce los PNG a 64 colores)
-// Salida: capturas/captura_<id>.png y capturas/manifiesto.json
+// Salida: capturas/captura_<id>.png y capturas/manifiesto.json (índice auxiliar;
+//         no se sube al repositorio porque repite las leyendas del informe)
 // =====================================================================
 const fs = require("fs");
 const path = require("path");

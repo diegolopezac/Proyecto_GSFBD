@@ -15,7 +15,7 @@ Prácticas de los laboratorios 4.1 a 4.7 y del proyecto integrador (pasos 1 a 49
 | `postgresql/` | Creación de la base (`01_crea_BDventas.sql`), un script `.sql` por laboratorio, demos de concurrencia e incidente (`.sh`), consultas para `pgbench` (`*.pgbench`) y `pg_latencia.sh` (promedio, p50, p95, p99 y tps). |
 | `mongodb/` | `crea_BDventas.js` (script del docente, sin cambios), un script `.js` por laboratorio, `utilidades.js` (funciones de medición y de lectura de planes) y demos `.sh`. |
 | `automatizacion/` | Respaldo, restauración de prueba y alertas del Lab 4.7, en Bash (`.sh`) y PowerShell (`.ps1`); `crontab_ejemplo.txt` y `programar_tareas_windows.ps1`. |
-| `evidencias/` | Salidas reales de cada script (texto, CSV y logs). Son la fuente de las cifras del informe. |
+| `evidencias/` | Salidas reales de cada script (texto y CSV). Son la fuente de las cifras del informe. Cambios hechos después de ejecutar: se quitaron los códigos de color de la terminal; las rutas absolutas del entorno aparecen relativas a `unidad4/`, y la carpeta temporal de la prueba de PowerShell y el archivo de credenciales se muestran como `<dir_prueba>` y `<archivo_credenciales>`; en `mongo_lab4_3_indices.txt` se corrigió la redacción de una frase explicativa que imprime el propio script (igual que en `lab4_3_indices.js`), sin volver a ejecutarlo. |
 | `informe/` | Informe en Word; tablero de monitoreo (`tablero_monitoreo.png`) y el script que lo dibuja (`generar_tablero.py`, requiere `pip install matplotlib`); capturas de terminal (`capturas/`) y el script que las genera a partir de `evidencias/` (`generar_capturas.js`, requiere Playwright y, para reducir el tamaño de los PNG, Python con Pillow). |
 
 `automatizacion/respaldos/` guarda los volcados generados por los scripts y está excluida del
@@ -100,7 +100,7 @@ cuántas veces más rápida es una consulta con índice) y los planes de ejecuci
 | 4.5 Concurrencia | `lab4_5_concurrencia_manual.sql` (tres ventanas de `psql`) o `lab4_5_concurrencia_demo.sh` | `lab4_5_concurrencia_demo.sh` (usa `lab4_5_cliente.js`) | `*_lab4_5_concurrencia.txt` |
 | 4.6 Métricas e integridad | `lab4_6_0_habilitar_monitoreo.sql`, `lab4_6_metricas.sql` | `lab4_6_metricas.js` | `*_lab4_6_metricas.txt`, `pg_lab4_6_0_*.txt` |
 | 4.6 Incidente simulado | `lab4_6_incidente_demo.sh` | `lab4_6_incidente_demo.sh` (usa `lab4_6_carga_cliente.js` y `lab4_6_monitor.js`) | `*_lab4_6_incidente.txt`, `*_carga_progreso.csv` |
-| 4.7 Automatización | `automatizacion/respaldo_postgresql.sh` | `automatizacion/respaldo_mongodb.sh` | `automatizacion_*.txt`, `registro_respaldos.csv`, `alertas.log` |
+| 4.7 Automatización | `automatizacion/respaldo_postgresql.sh` | `automatizacion/respaldo_mongodb.sh` | `automatizacion_*.txt` (al final incluyen `registro_respaldos.csv` y `alertas.log`) |
 
 Los `.sh` de `postgresql/` y `mongodb/` se ejecutan en el equipo (Linux, macOS, WSL o Git Bash), no
 dentro del contenedor; llaman a `docker exec` por su cuenta. Los demos del Lab 4.6 aceptan `CLIENTES` y
