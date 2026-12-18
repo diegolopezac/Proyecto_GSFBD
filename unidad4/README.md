@@ -8,12 +8,6 @@ Prácticas de los laboratorios 4.1 a 4.7 y del proyecto integrador (pasos 1 a 49
   `practicaPostgres` y `practicaMongo`) sobre Ubuntu 24.04.5 LTS, 4 vCPU y 15.7 GiB de RAM, 17-dic-2026
   (hora del Pacífico de México, UTC−7; las horas de `evidencias/` están en UTC).
 
-> **Antes de entregar:** la fecha y el equipo de cada laboratorio son los del entorno donde se
-> ejecutaron las prácticas (servidor Linux en la nube con Ubuntu 24.04.5 LTS, 4 vCPU, 15.7 GiB de RAM
-> y Docker 29.9.3), y las 25 capturas muestran ese mismo entorno. Si el profesor pide datos o capturas
-> de la computadora propia, hay que repetir las prácticas ahí. Los scripts `.ps1` no se probaron en
-> Windows PowerShell 5.1 (ver el Lab 4.7 del informe).
-
 ## Contenido
 
 | Carpeta | Qué hay |
@@ -132,10 +126,3 @@ Para medir una consulta con percentiles en PostgreSQL, desde `psql` dentro del c
 Programación: `crontab_ejemplo.txt` (Linux) o `programar_tareas_windows.ps1` (Programador de tareas
 de Windows). Los `.ps1` se probaron con PowerShell 7 contra los mismos contenedores; **no** se
 probaron en Windows PowerShell 5.1 ni con el Programador de tareas real.
-
-## Notas sobre los datos
-
-- El script del docente crea la colección `Ventas` con **V mayúscula**; `db.ventas` es otra colección
-  (vacía). Las diferencias entre la guía y los datos reales están en la sección 3 del informe.
-- Los Labs 4.3 y 4.6 insertan y revierten datos: la suma de importes de PostgreSQL al final
-  (375,029,059.04) no coincide con la del inicio del informe, y es la que compara la restauración.
