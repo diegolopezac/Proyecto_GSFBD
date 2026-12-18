@@ -5,13 +5,14 @@ Prácticas de los laboratorios 4.1 a 4.7 y del proyecto integrador (pasos 1 a 49
 
 - **Informe:** [`informe/Informe_Unidad_IV_PostgreSQL_MongoDB.docx`](informe/Informe_Unidad_IV_PostgreSQL_MongoDB.docx)
 - **Entorno de las mediciones:** PostgreSQL 17.12 y MongoDB 8.0.40 en Docker (contenedores
-  `practicaPostgres` y `practicaMongo`), 4 vCPU y 15.7 GiB de RAM, 17-dic-2026
+  `practicaPostgres` y `practicaMongo`) sobre Ubuntu 24.04.5 LTS, 4 vCPU y 15.7 GiB de RAM, 17-dic-2026
   (hora del Pacífico de México, UTC−7; las horas de `evidencias/` están en UTC).
 
-> **Pendiente antes de entregar:** el informe tiene marcadores en amarillo con la fecha y el equipo
-> de cada laboratorio. Hay que reemplazarlos por los datos del equipo de los alumnos. Las 25 capturas
-> ya están insertadas, pero muestran el entorno donde se ejecutaron las prácticas (Linux con Docker);
-> si el profesor pide capturas de la computadora propia, hay que repetir las prácticas y tomarlas ahí.
+> **Antes de entregar:** la fecha y el equipo de cada laboratorio son los del entorno donde se
+> ejecutaron las prácticas (servidor Linux en la nube con Ubuntu 24.04.5 LTS, 4 vCPU, 15.7 GiB de RAM
+> y Docker 29.9.3), y las 25 capturas muestran ese mismo entorno. Si el profesor pide datos o capturas
+> de la computadora propia, hay que repetir las prácticas ahí. Los scripts `.ps1` no se probaron en
+> Windows PowerShell 5.1 (ver el Lab 4.7 del informe).
 
 ## Contenido
 
