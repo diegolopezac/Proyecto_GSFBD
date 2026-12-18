@@ -1,0 +1,213 @@
+Pager usage is off.
+Timing is on.
+== 1. Volumen de datos (se requieren al menos 10,000 ventas)
+ total_ventas 
+--------------
+        50000
+(1 row)
+
+Time: 2.665 ms
+== 2. ANTES: búsqueda sin índice, con funciones aplicadas a la columna
+                                                     QUERY PLAN                                                      
+---------------------------------------------------------------------------------------------------------------------
+ Seq Scan on ventas  (cost=0.00..1422.00 rows=1 width=36) (actual time=0.013..8.455 rows=2219 loops=1)
+   Filter: ((EXTRACT(year FROM fecha_venta) = '2026'::numeric) AND (EXTRACT(month FROM fecha_venta) = '1'::numeric))
+   Rows Removed by Filter: 47781
+   Buffers: shared hit=422
+ Planning:
+   Buffers: shared hit=22
+ Planning Time: 0.164 ms
+ Execution Time: 8.551 ms
+(8 rows)
+
+Time: 9.816 ms
+== 3. Reescritura: rango semiabierto [2026-01-01, 2026-02-01) y proyección limitada
+                                                QUERY PLAN                                                
+----------------------------------------------------------------------------------------------------------
+ Seq Scan on ventas  (cost=0.00..1172.00 rows=2201 width=15) (actual time=0.009..2.799 rows=2219 loops=1)
+   Filter: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+   Rows Removed by Filter: 47781
+   Buffers: shared hit=422
+ Planning:
+   Buffers: shared hit=8
+ Planning Time: 0.124 ms
+ Execution Time: 2.897 ms
+(8 rows)
+
+Time: 3.718 ms
+-- La reescritura conserva la semántica (mismo conjunto de filas):
+ filas_con_funcion | filas_con_rango | filas_distintas 
+-------------------+-----------------+-----------------
+              2219 |            2219 |               0
+(1 row)
+
+Time: 25.886 ms
+-- Tiempo de respuesta SIN índice (300 ejecuciones, mes aleatorio de 2026)
+consulta_mes_funcion.pgbench   clientes=1  n=300   promedio=   9.239 ms  p50=   8.939  p95=  11.260  p99=  13.686  max=  14.659 ms  throughput=    108.1 tps
+consulta_mes_rango.pgbench     clientes=1  n=300   promedio=   2.910 ms  p50=   2.795  p95=   3.828  p99=   4.647  max=   7.112 ms  throughput=    342.5 tps
+== 4. ¿Qué forma de la consulta puede usar un índice en fecha_venta? (índice temporal)
+CREATE INDEX
+Time: 22.227 ms
+ANALYZE
+Time: 56.251 ms
+                                                     QUERY PLAN                                                      
+---------------------------------------------------------------------------------------------------------------------
+ Seq Scan on ventas  (cost=0.00..1422.00 rows=1 width=36) (actual time=0.014..7.418 rows=2219 loops=1)
+   Filter: ((EXTRACT(year FROM fecha_venta) = '2026'::numeric) AND (EXTRACT(month FROM fecha_venta) = '1'::numeric))
+   Rows Removed by Filter: 47781
+   Buffers: shared hit=422
+ Planning:
+   Buffers: shared hit=24 read=1
+ Planning Time: 0.150 ms
+ Execution Time: 7.515 ms
+(8 rows)
+
+Time: 8.037 ms
+                                                             QUERY PLAN                                                             
+------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas  (cost=30.46..484.91 rows=2163 width=15) (actual time=0.176..0.849 rows=2219 loops=1)
+   Recheck Cond: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+   Heap Blocks: exact=416
+   Buffers: shared hit=416 read=3
+   ->  Bitmap Index Scan on idx_ventas_fecha_tmp  (cost=0.00..29.92 rows=2163 width=0) (actual time=0.133..0.134 rows=2219 loops=1)
+         Index Cond: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+         Buffers: shared read=3
+ Planning Time: 0.077 ms
+ Execution Time: 0.950 ms
+(9 rows)
+
+Time: 1.277 ms
+-- Tiempo de respuesta CON índice en fecha_venta
+consulta_mes_funcion.pgbench   clientes=1  n=300   promedio=   9.111 ms  p50=   8.809  p95=  10.635  p99=  12.300  max=  16.433 ms  throughput=    109.6 tps
+consulta_mes_rango.pgbench     clientes=1  n=300   promedio=   1.363 ms  p50=   1.217  p95=   1.912  p99=   2.905  max=   4.896 ms  throughput=    730.0 tps
+-- Observación: como fecha_venta es DATE, DATE(fecha_venta) es una conversión nula y
+-- PostgreSQL la elimina; el ejemplo de la guía solo aplica con columnas TIMESTAMP.
+                                     QUERY PLAN                                     
+------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas  (cost=4.82..186.92 rows=69 width=36)
+   Recheck Cond: (fecha_venta = '2026-01-10'::date)
+   ->  Bitmap Index Scan on idx_ventas_fecha_tmp  (cost=0.00..4.81 rows=69 width=0)
+         Index Cond: (fecha_venta = '2026-01-10'::date)
+(4 rows)
+
+Time: 0.524 ms
+== 5. Proyección limitada + índice que cubre la consulta (Index Only Scan)
+CREATE INDEX
+Time: 23.854 ms
+VACUUM
+Time: 63.954 ms
+                                                                   QUERY PLAN                                                                   
+------------------------------------------------------------------------------------------------------------------------------------------------
+ Index Only Scan using idx_ventas_fecha_cubre_tmp on ventas  (cost=0.41..84.16 rows=2187 width=11) (actual time=0.054..0.314 rows=2219 loops=1)
+   Index Cond: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+   Heap Fetches: 0
+   Buffers: shared hit=1 read=12
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.182 ms
+ Execution Time: 0.416 ms
+(8 rows)
+
+Time: 1.583 ms
+                                                             QUERY PLAN                                                             
+------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas  (cost=30.71..485.51 rows=2187 width=36) (actual time=0.150..0.866 rows=2219 loops=1)
+   Recheck Cond: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+   Heap Blocks: exact=416
+   Buffers: shared hit=419
+   ->  Bitmap Index Scan on idx_ventas_fecha_tmp  (cost=0.00..30.16 rows=2187 width=0) (actual time=0.087..0.087 rows=2219 loops=1)
+         Index Cond: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+         Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.083 ms
+ Execution Time: 0.965 ms
+(11 rows)
+
+Time: 1.313 ms
+== 6. Estadísticas del optimizador (guía 4.2.3)
+ANALYZE
+Time: 55.561 ms
+ relname | n_live_tup |         last_analyze          |       last_autoanalyze        
+---------+------------+-------------------------------+-------------------------------
+ ventas  |      50000 | 2026-12-18 04:18:21.502282+00 | 2026-12-18 04:13:41.253188+00
+(1 row)
+
+Time: 1.858 ms
+  attname  | n_distinct |                                                                                                                                                                                                                       most_common_vals                                                                                                                                                                                                                        |                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        most_common_freqs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         
+-----------+------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ idcliente |       2000 | {981,911,962,175,334,427,1280,1423,672,882,1552,347,426,473,521,583,739,865,1154,1204,1261,1376,1892,1943,1966,131,134,199,317,345,389,398,488,515,812,825,1011,1185,1386,1515,1618,1897,1920,1923,1936,255,307,344,408,444,493,557,582,655,724,758,953,966,1008,1013,1047,1249,1265,1283,1290,1967,22,66,96,164,251,309,328,494,505,579,665,712,788,990,1031,1094,1210,1377,1424,1428,1529,1551,1572,1591,1626,1633,1636,1703,1719,1721,1783,1816,1817,1881} | {0.001,0.0009666667,0.0009666667,0.0009,0.0009,0.0009,0.0009,0.0009,0.00086666667,0.00086666667,0.00086666667,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.00083333335,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.0008,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00076666666,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335,0.00073333335}
+ estado    |          2 | {Pagada,Pendiente}                                                                                                                                                                                                                                                                                                                                                                                                                                            | {0.5019,0.4981}
+ ciudad    |          5 | {Guamuchil,Mazatlan,"Los Mochis",Guasave,Culiacan}                                                                                                                                                                                                                                                                                                                                                                                                            | {0.20506667,0.2018,0.2003,0.1969,0.19593333}
+(3 rows)
+
+Time: 1.525 ms
+-- Experimento: copia de la tabla SIN estadísticas (autovacuum desactivado solo en la copia)
+DROP TABLE
+Time: 0.218 ms
+psql:/tmp/lab/lab4_2_optimizacion.sql:72: NOTICE:  table "ventas_sin_estadisticas" does not exist, skipping
+SELECT 50000
+Time: 22.251 ms
+CREATE INDEX
+Time: 36.489 ms
+         relname         | n_live_tup | last_analyze | last_autoanalyze 
+-------------------------+------------+--------------+------------------
+ ventas_sin_estadisticas |          0 |              | 
+(1 row)
+
+Time: 0.906 ms
+-- Sin estadísticas: estimación de filas para estado = Pagada
+                                                            QUERY PLAN                                                             
+-----------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas_sin_estadisticas  (cost=6.23..404.43 rows=250 width=154) (actual time=0.548..3.094 rows=24972 loops=1)
+   Recheck Cond: ((estado)::text = 'Pagada'::text)
+   Heap Blocks: exact=422
+   Buffers: shared hit=422 read=23
+   ->  Bitmap Index Scan on idx_vse_estado  (cost=0.00..6.17 rows=250 width=0) (actual time=0.503..0.504 rows=24972 loops=1)
+         Index Cond: ((estado)::text = 'Pagada'::text)
+         Buffers: shared read=23
+ Planning:
+   Buffers: shared hit=23 read=1
+ Planning Time: 0.183 ms
+ Execution Time: 4.122 ms
+(11 rows)
+
+Time: 4.831 ms
+ANALYZE
+Time: 58.832 ms
+-- Con estadísticas actualizadas (ANALYZE):
+                                                              QUERY PLAN                                                               
+---------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas_sin_estadisticas  (cost=286.58..1047.96 rows=25070 width=36) (actual time=0.584..4.487 rows=24972 loops=1)
+   Recheck Cond: ((estado)::text = 'Pagada'::text)
+   Heap Blocks: exact=422
+   Buffers: shared hit=445
+   ->  Bitmap Index Scan on idx_vse_estado  (cost=0.00..280.31 rows=25070 width=0) (actual time=0.529..0.530 rows=24972 loops=1)
+         Index Cond: ((estado)::text = 'Pagada'::text)
+         Buffers: shared hit=23
+ Planning:
+   Buffers: shared hit=18
+ Planning Time: 0.227 ms
+ Execution Time: 5.711 ms
+(11 rows)
+
+Time: 6.647 ms
+         relname         | n_live_tup |         last_analyze          
+-------------------------+------------+-------------------------------
+ ventas_sin_estadisticas |      50000 | 2026-12-18 04:18:21.630109+00
+(1 row)
+
+Time: 0.857 ms
+== 7. Limpieza: se eliminan los objetos temporales del laboratorio
+DROP TABLE
+Time: 2.983 ms
+DROP INDEX
+Time: 0.667 ms
+DROP INDEX
+Time: 0.868 ms
+  indexname  
+-------------
+ ventas_pkey
+(1 row)
+
+Time: 1.592 ms

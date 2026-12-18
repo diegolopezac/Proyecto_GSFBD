@@ -1,0 +1,29 @@
+
+== Modo 'inc': 2 clientes simultáneos x 2000 incrementos (valor esperado: 4000)
+contador inicial: 0
+[Cliente A] modo=inc operaciones=2000 reintentos=0 tiempo=1346 ms
+[Cliente B] modo=inc operaciones=2000 reintentos=0 tiempo=1356 ms
+contador final: 4000 | actualizaciones perdidas: 0
+
+== Modo 'leer_escribir': 2 clientes simultáneos x 2000 incrementos (valor esperado: 4000)
+contador inicial: 0
+[Cliente B] modo=leer_escribir operaciones=2000 reintentos=0 tiempo=2490 ms
+[Cliente A] modo=leer_escribir operaciones=2000 reintentos=0 tiempo=2512 ms
+contador final: 2183 | actualizaciones perdidas: 1817
+
+== Modo 'optimista': 2 clientes simultáneos x 2000 incrementos (valor esperado: 4000)
+contador inicial: 0
+[Cliente B] modo=optimista operaciones=2000 reintentos=1570 tiempo=5067 ms
+[Cliente A] modo=optimista operaciones=2000 reintentos=1608 tiempo=5162 ms
+contador final: 4000 | actualizaciones perdidas: 0
+
+== findOneAndUpdate: incremento atómico que además devuelve el valor nuevo
+{
+  _id: 'ventas_del_dia',
+  total: 4001
+}
+
+== Transacción multidocumento en un servidor standalone (sin replica set)
+Driver   -> This MongoDB deployment does not support retryable writes. Please add retryWrites=false to your connection string.
+Servidor -> IllegalOperation (código 20): Transaction numbers are only allowed on a replica set member or mongos
+Conclusión: las transacciones multidocumento requieren replica set o clúster fragmentado.

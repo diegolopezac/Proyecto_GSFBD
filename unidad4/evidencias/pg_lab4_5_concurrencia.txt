@@ -1,0 +1,213 @@
+== Valores originales (se restauran al final)
+ id | importe  
+----+----------
+  1 |  2829.96
+  2 | 10487.83
+  3 |  5363.13
+(3 rows)
+
+
+== Escenario 1 (COMMIT): la sesión A modifica la fila 1 y la sesión B intenta modificarla
+importe inicial fila 1 = 2829.96
+[Monitor] Sesiones en espera de bloqueo (pg_stat_activity) y bloqueos (pg_locks):
+ pid | state  | wait_event_type |  wait_event   | bloqueado_por | esperando |                         query                         
+-----+--------+-----------------+---------------+---------------+-----------+-------------------------------------------------------
+ 700 | active | Lock            | transactionid | {693}         | 00:00:01  | UPDATE ventas SET importe = importe + 5 WHERE id = 1;
+(1 row)
+
+ pid |   locktype    |     mode      | granted | transactionid 
+-----+---------------+---------------+---------+---------------
+ 693 | transactionid | ExclusiveLock | t       |           869
+ 700 | transactionid | ExclusiveLock | t       |           870
+ 700 | tuple         | ExclusiveLock | t       |              
+ 700 | transactionid | ShareLock     | f       |           869
+(4 rows)
+
+[Sesión A] Timing is on.
+[Sesión A] BEGIN
+[Sesión A] Time: 0.261 ms
+[Sesión A] UPDATE 1
+[Sesión A] Time: 1.762 ms
+[Sesión A]      hora     |                     evento                      
+[Sesión A] --------------+-------------------------------------------------
+[Sesión A]  04:25:46.856 | A: fila 1 bloqueada, espera 5 s antes de COMMIT
+[Sesión A] (1 row)
+[Sesión A] Time: 0.629 ms
+[Sesión A]  pg_sleep 
+[Sesión A] ----------
+[Sesión A] (1 row)
+[Sesión A] Time: 5005.558 ms (00:05.006)
+[Sesión A]      hora     |      evento       
+[Sesión A] --------------+-------------------
+[Sesión A]  04:25:51.862 | A: ejecuta COMMIT
+[Sesión A] (1 row)
+[Sesión A] Time: 0.262 ms
+[Sesión A] COMMIT
+[Sesión A] Time: 0.715 ms
+[Sesión B] Timing is on.
+[Sesión B]      hora     |             evento             
+[Sesión B] --------------+--------------------------------
+[Sesión B]  04:25:47.847 | B: intenta UPDATE de la fila 1
+[Sesión B] (1 row)
+[Sesión B] Time: 0.627 ms
+[Sesión B] UPDATE 1
+[Sesión B] Time: 4015.745 ms (00:04.016)
+[Sesión B]      hora     |       evento        
+[Sesión B] --------------+---------------------
+[Sesión B]  04:25:51.863 | B: UPDATE terminado
+[Sesión B] (1 row)
+[Sesión B] Time: 0.169 ms
+importe final fila 1 = 2835.96
+
+== Escenario 1 (ROLLBACK): la sesión A modifica la fila 1 y la sesión B intenta modificarla
+importe inicial fila 1 = 2829.96
+[Monitor] Sesiones en espera de bloqueo (pg_stat_activity) y bloqueos (pg_locks):
+ pid | state  | wait_event_type |  wait_event   | bloqueado_por | esperando |                         query                         
+-----+--------+-----------------+---------------+---------------+-----------+-------------------------------------------------------
+ 742 | active | Lock            | transactionid | {735}         | 00:00:01  | UPDATE ventas SET importe = importe + 5 WHERE id = 1;
+(1 row)
+
+ pid |   locktype    |     mode      | granted | transactionid 
+-----+---------------+---------------+---------+---------------
+ 735 | transactionid | ExclusiveLock | t       |           872
+ 742 | transactionid | ExclusiveLock | t       |           873
+ 742 | tuple         | ExclusiveLock | t       |              
+ 742 | transactionid | ShareLock     | f       |           872
+(4 rows)
+
+[Sesión A] Timing is on.
+[Sesión A] BEGIN
+[Sesión A] Time: 0.179 ms
+[Sesión A] UPDATE 1
+[Sesión A] Time: 1.180 ms
+[Sesión A]      hora     |                      evento                       
+[Sesión A] --------------+---------------------------------------------------
+[Sesión A]  04:25:52.317 | A: fila 1 bloqueada, espera 5 s antes de ROLLBACK
+[Sesión A] (1 row)
+[Sesión A] Time: 0.221 ms
+[Sesión A]  pg_sleep 
+[Sesión A] ----------
+[Sesión A] (1 row)
+[Sesión A] Time: 5000.742 ms (00:05.001)
+[Sesión A]      hora     |       evento        
+[Sesión A] --------------+---------------------
+[Sesión A]  04:25:57.318 | A: ejecuta ROLLBACK
+[Sesión A] (1 row)
+[Sesión A] Time: 0.323 ms
+[Sesión A] ROLLBACK
+[Sesión A] Time: 0.182 ms
+[Sesión B] Timing is on.
+[Sesión B]      hora     |             evento             
+[Sesión B] --------------+--------------------------------
+[Sesión B]  04:25:53.319 | B: intenta UPDATE de la fila 1
+[Sesión B] (1 row)
+[Sesión B] Time: 0.677 ms
+[Sesión B] UPDATE 1
+[Sesión B] Time: 3999.911 ms (00:04.000)
+[Sesión B]      hora     |       evento        
+[Sesión B] --------------+---------------------
+[Sesión B]  04:25:57.320 | B: UPDATE terminado
+[Sesión B] (1 row)
+[Sesión B] Time: 0.239 ms
+importe final fila 1 = 2834.96
+
+== Escenario 2: DEADLOCK — A bloquea fila 1 y luego pide la 2; B bloquea la 2 y luego pide la 1
+[Sesión A] BEGIN
+[Sesión A] UPDATE 1
+[Sesión A]  pg_sleep 
+[Sesión A] ----------
+[Sesión A] (1 row)
+[Sesión A]      hora     |      evento       
+[Sesión A] --------------+-------------------
+[Sesión A]  04:25:59.649 | A: pide la fila 2
+[Sesión A] (1 row)
+[Sesión A] ERROR:  deadlock detected
+[Sesión A] DETAIL:  Process 771 waits for ShareLock on transaction 876; blocked by process 779.
+[Sesión A] Process 779 waits for ShareLock on transaction 875; blocked by process 771.
+[Sesión A] HINT:  See server log for query details.
+[Sesión A] CONTEXT:  while updating tuple (421,13) in relation "ventas"
+[Sesión A] ERROR:  current transaction is aborted, commands ignored until end of transaction block
+[Sesión A] ROLLBACK
+[Sesión B] BEGIN
+[Sesión B] UPDATE 1
+[Sesión B]  pg_sleep 
+[Sesión B] ----------
+[Sesión B] (1 row)
+[Sesión B]      hora     |      evento       
+[Sesión B] --------------+-------------------
+[Sesión B]  04:26:00.155 | B: pide la fila 1
+[Sesión B] (1 row)
+[Sesión B] UPDATE 1
+[Sesión B]      hora     |   evento   
+[Sesión B] --------------+------------
+[Sesión B]  04:26:00.650 | B: terminó
+[Sesión B] (1 row)
+[Sesión B] ROLLBACK
+Contador pg_stat_database.deadlocks: antes=0 después=1
+Registro del servidor (docker logs):
+2026-12-18 04:26:00.650 UTC [771] ERROR:  deadlock detected
+2026-12-18 04:26:00.650 UTC [771] DETAIL:  Process 771 waits for ShareLock on transaction 876; blocked by process 779.
+	Process 779 waits for ShareLock on transaction 875; blocked by process 771.
+	Process 771: UPDATE ventas SET importe = importe + 1 WHERE id = 2;
+	Process 779: UPDATE ventas SET importe = importe + 1 WHERE id = 1;
+
+== Escenario 3: lectura NO repetible en READ COMMITTED vs REPEATABLE READ
+-- Nivel: READ COMMITTED
+[Sesión A] BEGIN
+[Sesión A]      evento     | importe 
+[Sesión A] ----------------+---------
+[Sesión A]  A: 1.ª lectura | 5363.13
+[Sesión A] (1 row)
+[Sesión A]  pg_sleep 
+[Sesión A] ----------
+[Sesión A] (1 row)
+[Sesión A]                evento                | importe 
+[Sesión A] -------------------------------------+---------
+[Sesión A]  A: 2.ª lectura (B ya confirmó +100) | 5463.13
+[Sesión A] (1 row)
+[Sesión A] UPDATE 1
+[Sesión A] COMMIT
+[Sesión B] UPDATE 1
+[Sesión B]              evento              
+[Sesión B] ---------------------------------
+[Sesión B]  B: +100 confirmado (autocommit)
+[Sesión B] (1 row)
+importe final fila 3 = 5464.13
+-- Nivel: REPEATABLE READ
+[Sesión A] BEGIN
+[Sesión A]      evento     | importe 
+[Sesión A] ----------------+---------
+[Sesión A]  A: 1.ª lectura | 5363.13
+[Sesión A] (1 row)
+[Sesión A]  pg_sleep 
+[Sesión A] ----------
+[Sesión A] (1 row)
+[Sesión A]                evento                | importe 
+[Sesión A] -------------------------------------+---------
+[Sesión A]  A: 2.ª lectura (B ya confirmó +100) | 5363.13
+[Sesión A] (1 row)
+[Sesión A] ERROR:  could not serialize access due to concurrent update
+[Sesión A] ROLLBACK
+[Sesión B] UPDATE 1
+[Sesión B]              evento              
+[Sesión B] ---------------------------------
+[Sesión B]  B: +100 confirmado (autocommit)
+[Sesión B] (1 row)
+importe final fila 3 = 5463.13
+
+== Escenario 4: mitigación con lock_timeout (B no espera más de 2 s)
+[Sesión B] Timing is on.
+[Sesión B] SET
+[Sesión B] Time: 0.233 ms
+[Sesión B] Time: 2002.122 ms (00:02.002)
+[Sesión B] ERROR:  canceling statement due to lock timeout
+[Sesión B] CONTEXT:  while updating tuple (421,24) in relation "ventas"
+
+== Restauración de valores originales
+ id | importe  
+----+----------
+  1 |  2829.96
+  2 | 10487.83
+  3 |  5363.13
+(3 rows)
+

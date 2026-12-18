@@ -1,0 +1,65 @@
+== 1) Respaldo manual de ambos motores
+[2026-12-18 04:39:41] PostgreSQL bdventas -> automatizacion/respaldos/bdventas_20261218_043941.dump  tamaño=652355 B  duración=0.45s  código=0  estado=OK
+código de salida: 0
+[2026-12-18 04:39:41] MongoDB BDventas -> automatizacion/respaldos/BDventas_20261218_043941.archive.gz  tamaño=2169100 B  duración=0.54s  código=0  estado=OK
+código de salida: 0
+
+== 2) Restauración de prueba (bases bdventas_restore y BDventas_restore)
+== PostgreSQL
+Respaldo: automatizacion/respaldos/bdventas_20261218_043941.dump
+pg_restore código=0  duración=0.40 s
+Origen   : 50000 filas, suma importe=375029059.04, índices=4
+Restaurada: 50000 filas, suma importe=375029059.04, índices=4
+RESULTADO: restauración PostgreSQL VÁLIDA
+
+== MongoDB
+Respaldo: automatizacion/respaldos/BDventas_20261218_043941.archive.gz
+mongorestore código=0  duración=1.30 s
+Origen   : Clientes:2500 docs/2 índices, Contadores:1 docs/1 índices, Ventas:50000 docs/4 índices, VentasDesnormalizadas:50000 docs/3 índices | suma importe Ventas=378014940
+Restaurada: Clientes:2500 docs/2 índices, Contadores:1 docs/1 índices, Ventas:50000 docs/4 índices, VentasDesnormalizadas:50000 docs/3 índices | suma importe Ventas=378014940
+RESULTADO: restauración MongoDB VÁLIDA
+código de salida: 0
+
+== 3) Verificación de alertas (situación normal)
+[2026-12-18 04:39:45] OK     R1 postgresql: último respaldo con código 0
+[2026-12-18 04:39:45] OK     R2 postgresql: último respaldo exitoso hace 0 h
+[2026-12-18 04:39:45] OK     R1 mongodb: último respaldo con código 0
+[2026-12-18 04:39:45] OK     R2 mongodb: último respaldo exitoso hace 0 h
+[2026-12-18 04:39:45] OK     R4 espacio libre en automatizacion/respaldos: 22%
+código de salida: 0
+
+== 4) Simulación de falla: el contenedor de PostgreSQL no existe
+Error response from daemon: No such container: contenedor_inexistente
+[2026-12-18 04:39:45] PostgreSQL bdventas -> automatizacion/respaldos/bdventas_20261218_043945.dump  tamaño=0 B  duración=0.04s  código=1  estado=FALLO
+[2026-12-18 04:39:45] ALERTA crítica: falló el respaldo de PostgreSQL bdventas (código 1)
+código de salida: 1
+
+== 5) Verificación de alertas tras la falla, con umbral de disco de prueba MIN_LIBRE_PCT=30
+[2026-12-18 04:39:45] ALERTA (crítica) R1 postgresql: el último respaldo falló con código 1
+[2026-12-18 04:39:45] OK     R2 postgresql: último respaldo exitoso hace 0 h
+[2026-12-18 04:39:45] OK     R1 mongodb: último respaldo con código 0
+[2026-12-18 04:39:45] OK     R2 mongodb: último respaldo exitoso hace 0 h
+[2026-12-18 04:39:45] ALERTA (crítica) R4 espacio libre en automatizacion/respaldos: 22% (< 30%)
+código de salida: 2 (número de alertas)
+
+== 6) Programación con cron (demostración: cada minuto; se retira al terminar)
+$ crontab -l
+* * * * * automatizacion/respaldo_postgresql.sh >> automatizacion/respaldos/cron.log 2>&1
+* * * * * . ~/.bdventas.env && automatizacion/respaldo_mongodb.sh >> automatizacion/respaldos/cron.log 2>&1
+$ cat respaldos/cron.log   (04:40:05)
+[2026-12-18 04:40:01] PostgreSQL bdventas -> automatizacion/respaldos/bdventas_20261218_044001.dump  tamaño=652355 B  duración=0.46s  código=0  estado=OK
+[2026-12-18 04:40:01] MongoDB BDventas -> automatizacion/respaldos/BDventas_20261218_044001.archive.gz  tamaño=2169107 B  duración=0.54s  código=0  estado=OK
+$ crontab -r   (programación de demostración retirada)
+
+== registro_respaldos.csv
+fecha_inicio,motor,base,archivo,tamano_bytes,duracion_s,codigo_salida,sha256,estado
+2026-12-18 04:39:41,postgresql,bdventas,automatizacion/respaldos/bdventas_20261218_043941.dump,652355,0.45,0,9b2a538c77d47b74,OK
+2026-12-18 04:39:41,mongodb,BDventas,automatizacion/respaldos/BDventas_20261218_043941.archive.gz,2169100,0.54,0,a2a41dd8f6ece3e3,OK
+2026-12-18 04:39:45,postgresql,bdventas,automatizacion/respaldos/bdventas_20261218_043945.dump,0,0.04,1,-,FALLO
+2026-12-18 04:40:01,postgresql,bdventas,automatizacion/respaldos/bdventas_20261218_044001.dump,652355,0.46,0,6133719774021d6f,OK
+2026-12-18 04:40:01,mongodb,BDventas,automatizacion/respaldos/BDventas_20261218_044001.archive.gz,2169107,0.54,0,44fd8c7286f11c23,OK
+
+== alertas.log
+[2026-12-18 04:39:45] ALERTA crítica: falló el respaldo de PostgreSQL bdventas (código 1)
+[2026-12-18 04:39:45] ALERTA (crítica) R1 postgresql: el último respaldo falló con código 1
+[2026-12-18 04:39:45] ALERTA (crítica) R4 espacio libre en automatizacion/respaldos: 22% (< 30%)

@@ -1,0 +1,148 @@
+
+== 1. Volumen de datos (se requieren al menos 10,000 ventas)
+Total de ventas: 50000
+
+== 2. ANTES: búsqueda sin índice, con funciones ($year/$month) sobre el campo
+{
+  planGanador: 'COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 2216,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 19
+}
+
+== 3. Reescritura: rango semiabierto + proyección limitada
+{
+  planGanador: 'PROJECTION_SIMPLE <- COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 2216,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 18
+}
+Misma semántica -> con función: 2216 | con rango: 2216
+
+== Tiempo de respuesta SIN índice (300 ejecuciones, mes aleatorio de 2026)
+{
+  prueba: 'función $year/$month, sin índice',
+  n: 300,
+  promedio_ms: 30.006,
+  p50_ms: 29.306,
+  p95_ms: 35.991,
+  p99_ms: 38.863,
+  max_ms: 41.95,
+  ops_por_seg: 33.3
+}
+{
+  prueba: 'rango + proyección, sin índice',
+  n: 300,
+  promedio_ms: 22.56,
+  p50_ms: 22.176,
+  p95_ms: 26.953,
+  p99_ms: 30.33,
+  max_ms: 31.523,
+  ops_por_seg: 44.3
+}
+
+== 4. ¿Qué forma de la consulta puede usar un índice en fecha_venta? (índice temporal)
+{
+  planGanador: 'COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 2216,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 20
+}
+{
+  planGanador: 'PROJECTION_SIMPLE <- FETCH <- IXSCAN(idx_fecha_tmp)',
+  planesRechazados: 0,
+  nReturned: 2216,
+  totalKeysExamined: 2216,
+  totalDocsExamined: 2216,
+  executionTimeMillis: 5
+}
+{
+  prueba: 'función $year/$month, con índice',
+  n: 300,
+  promedio_ms: 27.653,
+  p50_ms: 27.332,
+  p95_ms: 32.506,
+  p99_ms: 34.45,
+  max_ms: 38.671,
+  ops_por_seg: 36.2
+}
+{
+  prueba: 'rango + proyección, con índice',
+  n: 300,
+  promedio_ms: 9.266,
+  p50_ms: 8.98,
+  p95_ms: 11.956,
+  p99_ms: 13.653,
+  max_ms: 16.164,
+  ops_por_seg: 107.9
+}
+
+== 5. Proyección limitada + índice que cubre la consulta (PROJECTION_COVERED)
+{
+  planGanador: 'PROJECTION_COVERED <- IXSCAN(idx_fecha_cubre_tmp)',
+  planesRechazados: 0,
+  nReturned: 2216,
+  totalKeysExamined: 2216,
+  totalDocsExamined: 0,
+  executionTimeMillis: 2
+}
+{
+  prueba: 'rango + proyección, índice que cubre',
+  n: 300,
+  promedio_ms: 6.324,
+  p50_ms: 6.059,
+  p95_ms: 8.183,
+  p99_ms: 9.523,
+  max_ms: 12.035,
+  ops_por_seg: 158
+}
+
+== 6. 'Estadísticas' del optimizador en MongoDB
+MongoDB no guarda histogramas como PostgreSQL (no existe ANALYZE). Elige el plan
+probando los planes candidatos (trial period) y guarda el ganador en la caché de planes.
+[
+  {
+    queryHash: '6EC82CBD',
+    planCacheKey: '9578BDB0',
+    activo: false,
+    trabajoEstimado: Long('101'),
+    planes: 2
+  }
+]
+{
+  planGanador: 'PROJECTION_COVERED <- IXSCAN(idx_fecha_cubre_tmp)',
+  candidatosEvaluados: [
+    {
+      nReturned: 101,
+      keysExamined: 101,
+      docsExamined: 0
+    },
+    {
+      nReturned: 101,
+      keysExamined: 101,
+      docsExamined: 101
+    }
+  ]
+}
+Limpieza de la caché de planes (equivale a forzar una nueva evaluación):
+entradas en caché después de clear(): 0
+{
+  count: 50000,
+  tamanoPromedioDocBytes: 107,
+  indices: {
+    _id_: 536576,
+    idx_fecha_tmp: 577536,
+    idx_fecha_cubre_tmp: 1290240
+  }
+}
+
+== 7. Limpieza: se eliminan los índices temporales del laboratorio
+[
+  '_id_'
+]
