@@ -7,9 +7,9 @@ Prácticas de los laboratorios 4.1 a 4.7 y del proyecto integrador (pasos 1 a 49
 - **Entorno de las mediciones:** PostgreSQL 17.12 y MongoDB 8.0.40 en Docker (contenedores
   `practicaPostgres` y `practicaMongo`), 4 vCPU y 15.7 GiB de RAM, 18-dic-2026.
 
-> **Pendiente antes de entregar:** el informe tiene marcadores en amarillo (portada, fecha/equipo
-> y recuadros de captura). Hay que reemplazarlos por los datos del equipo y por capturas de
-> pantalla propias. Al abrirlo en Word, aceptar **Actualizar campos** para que se llene el índice.
+> **Pendiente antes de entregar:** el informe tiene marcadores en amarillo (fecha/equipo de cada
+> laboratorio y recuadros de captura). Hay que reemplazarlos por los datos del equipo y por capturas
+> de pantalla propias. Al abrirlo en Word, aceptar **Actualizar campos** para que se llene el índice.
 
 ## Contenido
 
