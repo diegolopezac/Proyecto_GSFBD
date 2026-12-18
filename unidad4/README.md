@@ -5,7 +5,8 @@ Prácticas de los laboratorios 4.1 a 4.7 y del proyecto integrador (pasos 1 a 49
 
 - **Informe:** [`informe/Informe_Unidad_IV_PostgreSQL_MongoDB.docx`](informe/Informe_Unidad_IV_PostgreSQL_MongoDB.docx)
 - **Entorno de las mediciones:** PostgreSQL 17.12 y MongoDB 8.0.40 en Docker (contenedores
-  `practicaPostgres` y `practicaMongo`), 4 vCPU y 15.7 GiB de RAM, 18-dic-2026.
+  `practicaPostgres` y `practicaMongo`), 4 vCPU y 15.7 GiB de RAM, 17-dic-2026
+  (hora del Pacífico de México, UTC−7; las horas de `evidencias/` están en UTC).
 
 > **Pendiente antes de entregar:** el informe tiene marcadores en amarillo (fecha/equipo de cada
 > laboratorio y recuadros de captura). Hay que reemplazarlos por los datos del equipo y por capturas

@@ -42,7 +42,7 @@ TILES = [
 
 fig = plt.figure(figsize=(13, 8.6), dpi=170, facecolor=PLANE)
 fig.text(0.03, 0.962, "Tablero de monitoreo · BDventas (PostgreSQL 17 | MongoDB 8.0)", fontsize=16, weight="bold", color=INK)
-fig.text(0.03, 0.933, "Maqueta con métricas medidas el 18-dic-2026 en el entorno Docker del laboratorio. "
+fig.text(0.03, 0.933, "Maqueta con métricas medidas el 17-dic-2026 en el entorno Docker del laboratorio. "
          "En cada indicador doble, el primer valor es PostgreSQL y el segundo MongoDB.", fontsize=9.5, color=INK2)
 
 cols, rows = 5, 2
