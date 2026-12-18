@@ -1,0 +1,6 @@
+-- Reporte mensual por ciudad escrito con funciones sobre la columna (versión problemática)
+\set m random(1, 11)
+SELECT ciudad, count(*) AS ventas, sum(importe) AS total
+FROM ventas
+WHERE to_char(fecha_venta, 'YYYY-MM') = '2026-' || lpad(:m::text, 2, '0')
+GROUP BY ciudad ORDER BY ciudad;

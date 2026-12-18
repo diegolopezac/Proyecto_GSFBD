@@ -1,0 +1,6 @@
+-- Ventas pendientes de un mes de 2026 (filtro por estado y rango de fecha)
+\set m random(1, 11)
+SELECT * FROM ventas
+WHERE estado = 'Pendiente'
+  AND fecha_venta >= make_date(2026, :m, 1)
+  AND fecha_venta <  (make_date(2026, :m, 1) + INTERVAL '1 month')::date;

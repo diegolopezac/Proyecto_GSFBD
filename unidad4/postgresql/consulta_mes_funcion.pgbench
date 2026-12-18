@@ -1,0 +1,4 @@
+-- Ventas de un mes de 2026 con FUNCIONES sobre la columna (no aprovecha índices)
+\set m random(1, 11)
+SELECT * FROM ventas
+WHERE EXTRACT(YEAR FROM fecha_venta) = 2026 AND EXTRACT(MONTH FROM fecha_venta) = :m;

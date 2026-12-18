@@ -1,0 +1,307 @@
+
+== 16. Índice compuesto {estado:1, fecha_venta:-1} y consulta filtrada + ordenada
+OJO: con 'pagada' en minúscula (como en la guía) no hay coincidencias: 0 | con 'Pagada': 35002
+
+-- a) Últimas 20 ventas pagadas, CON índice:
+{
+  planGanador: 'LIMIT <- FETCH <- IXSCAN(estado_1_fecha_venta_-1)',
+  planesRechazados: 0,
+  nReturned: 20,
+  totalKeysExamined: 20,
+  totalDocsExamined: 20,
+  executionTimeMillis: 0
+}
+-- b) Misma consulta SIN índice (hint $natural = recorrido completo):
+{
+  planGanador: 'SORT <- COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 20,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 15
+}
+-- c) Orden ascendente: el mismo índice se recorre en sentido inverso (sin SORT en memoria):
+{
+  planGanador: 'LIMIT <- FETCH <- IXSCAN(estado_1_fecha_venta_-1)',
+  planesRechazados: 0,
+  nReturned: 20,
+  totalKeysExamined: 20,
+  totalDocsExamined: 20,
+  executionTimeMillis: 0
+}
+-- d) Consulta de la guía sin limit (devuelve 35,002 documentos):
+{
+  planGanador: 'FETCH <- IXSCAN(estado_1_fecha_venta_-1)',
+  planesRechazados: 0,
+  nReturned: 35002,
+  totalKeysExamined: 35002,
+  totalDocsExamined: 35002,
+  executionTimeMillis: 41
+}
+{
+  planGanador: 'SORT <- COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 35002,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 28
+}
+{
+  prueba: 'top-20 pagadas por fecha, con índice',
+  n: 300,
+  promedio_ms: 1.373,
+  p50_ms: 1.312,
+  p95_ms: 1.864,
+  p99_ms: 2.454,
+  max_ms: 3.031,
+  ops_por_seg: 726.4
+}
+{
+  prueba: 'top-20 pagadas por fecha, sin índice',
+  n: 100,
+  promedio_ms: 17.054,
+  p50_ms: 16.734,
+  p95_ms: 18.96,
+  p99_ms: 19.511,
+  max_ms: 21.443,
+  ops_por_seg: 58.6
+}
+
+== 17. Pipeline: ventas pagadas agrupadas por cliente (top 10)
+[
+  {
+    _id: 81,
+    totalVentas: 164180,
+    operaciones: 20
+  },
+  {
+    _id: 2491,
+    totalVentas: 163360,
+    operaciones: 20
+  },
+  {
+    _id: 2051,
+    totalVentas: 162960,
+    operaciones: 20
+  },
+  {
+    _id: 341,
+    totalVentas: 162940,
+    operaciones: 20
+  },
+  {
+    _id: 2401,
+    totalVentas: 162540,
+    operaciones: 20
+  },
+  {
+    _id: 1961,
+    totalVentas: 162140,
+    operaciones: 20
+  },
+  {
+    _id: 251,
+    totalVentas: 162120,
+    operaciones: 20
+  },
+  {
+    _id: 2311,
+    totalVentas: 161720,
+    operaciones: 20
+  },
+  {
+    _id: 601,
+    totalVentas: 161700,
+    operaciones: 20
+  },
+  {
+    _id: 1871,
+    totalVentas: 161320,
+    operaciones: 20
+  }
+]
+-- explain del pipeline (con el índice compuesto disponible):
+{
+  planGanador: 'GROUP <- FETCH <- IXSCAN(estado_1_fecha_venta_-1)',
+  planesRechazados: 0,
+  nReturned: 2500,
+  totalKeysExamined: 35002,
+  totalDocsExamined: 35002,
+  executionTimeMillis: 55,
+  etapasPipeline: '$cursor -> $sort'
+}
+-- explain del pipeline forzando COLLSCAN:
+{
+  planGanador: 'GROUP <- COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 2500,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 20,
+  etapasPipeline: '$cursor -> $sort'
+}
+{
+  prueba: 'pipeline por cliente (planificador)',
+  n: 30,
+  promedio_ms: 53.059,
+  p50_ms: 53.007,
+  p95_ms: 57.219,
+  p99_ms: 59.26,
+  max_ms: 59.26,
+  ops_por_seg: 18.8
+}
+{
+  prueba: 'pipeline por cliente (COLLSCAN)',
+  n: 30,
+  promedio_ms: 21.472,
+  p50_ms: 21.29,
+  p95_ms: 24.26,
+  p99_ms: 24.498,
+  max_ms: 24.498,
+  ops_por_seg: 46.6
+}
+
+-- Filtro tardío: agrupar TODO y filtrar después (mismo resultado, más trabajo)
+¿Mismo resultado? true
+{
+  prueba: 'pipeline con $match al final',
+  n: 30,
+  promedio_ms: 56.016,
+  p50_ms: 55.606,
+  p95_ms: 58.956,
+  p99_ms: 60.402,
+  max_ms: 60.402,
+  ops_por_seg: 17.9
+}
+
+== 18. Dos diseños de documento: referenciado vs desnormalizado
+
+-- Índice ÚNICO sobre correo (guía 4.3.3) y prueba de duplicado:
+Rechazado como se esperaba -> 11000 E11000 duplicate key error collection: BDventas.Clientes index: correo_1 dup key: { correo: "cliente1@ejemplo.com" }
+
+-- Documento REFERENCIADO (Ventas) + documento de Clientes:
+{
+  _id: 101,
+  idcliente: 2374,
+  fecha_venta: ISODate('2025-01-20T00:00:00.000Z'),
+  importe: 5701.9,
+  estado: 'Pagada',
+  ciudad: 'Guasave'
+}
+{
+  _id: 2374,
+  nombre: 'Cliente 2374',
+  correo: 'cliente2374@ejemplo.com',
+  segmento: 'Minorista'
+}
+-- Documento DESNORMALIZADO (VentasDesnormalizadas):
+{
+  _id: 101,
+  fecha_venta: ISODate('2025-01-20T00:00:00.000Z'),
+  importe: 5701.9,
+  estado: 'Pagada',
+  ciudad: 'Guasave',
+  cliente: {
+    idcliente: 2374,
+    nombre: 'Cliente 2374',
+    segmento: 'Minorista'
+  }
+}
+
+-- Lectura: total pagado en 2026 por segmento de cliente
+[
+  {
+    _id: 'Gobierno',
+    total: 42360212.8,
+    operaciones: 5567
+  },
+  {
+    _id: 'Mayorista',
+    total: 42124595.6,
+    operaciones: 5569
+  },
+  {
+    _id: 'Minorista',
+    total: 42053920.3,
+    operaciones: 5593
+  }
+]
+[
+  {
+    _id: 'Gobierno',
+    total: 42360212.8,
+    operaciones: 5567
+  },
+  {
+    _id: 'Mayorista',
+    total: 42124595.6,
+    operaciones: 5569
+  },
+  {
+    _id: 'Minorista',
+    total: 42053920.3,
+    operaciones: 5593
+  }
+]
+{
+  prueba: 'por segmento, referenciado ($lookup)',
+  n: 30,
+  promedio_ms: 251.525,
+  p50_ms: 252.746,
+  p95_ms: 267.222,
+  p99_ms: 270.723,
+  max_ms: 270.723,
+  ops_por_seg: 4
+}
+{
+  prueba: 'por segmento, desnormalizado',
+  n: 30,
+  promedio_ms: 28.704,
+  p50_ms: 28.417,
+  p95_ms: 30.612,
+  p99_ms: 30.702,
+  max_ms: 30.702,
+  ops_por_seg: 34.8
+}
+
+-- Escritura: el cliente 101 cambia de nombre (50 repeticiones alternando el nombre)
+{
+  referenciado_documentosModificados: 1,
+  desnormalizado_documentosModificados: 20
+}
+{
+  prueba: 'actualizar nombre, referenciado (1 doc)',
+  n: 50,
+  promedio_ms: 1.049,
+  p50_ms: 1.012,
+  p95_ms: 1.43,
+  p99_ms: 2.601,
+  max_ms: 2.601,
+  ops_por_seg: 951.3
+}
+{
+  prueba: 'actualizar nombre, desnormalizado (20 docs)',
+  n: 50,
+  promedio_ms: 1.415,
+  p50_ms: 1.382,
+  p95_ms: 1.699,
+  p99_ms: 2.239,
+  max_ms: 2.239,
+  ops_por_seg: 705.7
+}
+Riesgo: si updateMany se interrumpe a la mitad, unas ventas quedan con el nombre viejo y otras con el nuevo.
+
+-- Tamaño de cada diseño (fsync fuerza un checkpoint para que storageSize sea real)
+{
+  referenciado: {
+    Ventas_docBytes: 107,
+    Clientes_docBytes: 98,
+    datosMB: 5.38,
+    almacenamientoMB: 2.02
+  },
+  desnormalizado: {
+    docBytes: 170,
+    datosMB: 8.13,
+    almacenamientoMB: 2.36
+  }
+}

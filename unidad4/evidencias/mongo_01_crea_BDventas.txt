@@ -1,0 +1,102 @@
+$ docker exec -it practicaMongo mongosh -u <usuario> -p <contraseña> --authenticationDatabase admin /tmp/crea_BDventas.js
+Total de registros insertados: 50000
+[
+  {
+    _id: null,
+    fecha_minima: ISODate('2025-01-01T00:00:00.000Z'),
+    fecha_maxima: ISODate('2026-11-30T00:00:00.000Z')
+  }
+]
+[
+  {
+    _id: 'Pagada',
+    cantidad: 35002,
+    total_importe: 264536260
+  },
+  {
+    _id: 'Pendiente',
+    cantidad: 14998,
+    total_importe: 113478680
+  }
+]
+[
+  {
+    _id: 'Los Mochis',
+    total_ventas: 10000
+  },
+  {
+    _id: 'Guamuchil',
+    total_ventas: 10000
+  },
+  {
+    _id: 'Mazatlan',
+    total_ventas: 10000
+  },
+  {
+    _id: 'Culiacan',
+    total_ventas: 10000
+  },
+  {
+    _id: 'Guasave',
+    total_ventas: 10000
+  }
+]
+
+real	0m1.207s
+user	0m0.028s
+sys	0m0.006s
+show collections: [ 'Ventas' ]
+50000
+[
+  {
+    _id: 1,
+    idcliente: 74,
+    fecha_venta: ISODate('2026-03-03T00:00:00.000Z'),
+    importe: 911.9,
+    estado: 'Pagada',
+    ciudad: 'Guasave'
+  },
+  {
+    _id: 2,
+    idcliente: 147,
+    fecha_venta: ISODate('2025-06-03T00:00:00.000Z'),
+    importe: 1703.8,
+    estado: 'Pendiente',
+    ciudad: 'Mazatlan'
+  },
+  {
+    _id: 3,
+    idcliente: 220,
+    fecha_venta: ISODate('2026-08-03T00:00:00.000Z'),
+    importe: 2495.7,
+    estado: 'Pagada',
+    ciudad: 'Los Mochis'
+  }
+]
+ventas (minúscula): 0
+[
+  {
+    _id: null,
+    imin: 120.8,
+    imax: 14999.9,
+    nclientes: 2500
+  }
+]
+[
+  {
+    _id: {
+      id: 'int',
+      imp: 'double',
+      cli: 'int'
+    },
+    n: 45000
+  },
+  {
+    _id: {
+      id: 'int',
+      imp: 'int',
+      cli: 'int'
+    },
+    n: 5000
+  }
+]

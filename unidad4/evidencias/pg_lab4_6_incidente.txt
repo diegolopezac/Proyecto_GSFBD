@@ -1,0 +1,134 @@
+== Fase 0: línea base — se reinician las estadísticas por consulta
+        indexname        
+-------------------------
+ idx_ventas_cliente
+ idx_ventas_estado_fecha
+ ventas_pkey
+(3 rows)
+
+
+== Fase 1: INCIDENTE simulado — 16 usuarios ejecutan el reporte mensual durante 20 s
+[Monitor t=8 s] Sesiones activas por consulta (pg_stat_activity):
+ sesiones | duracion_max |     esperas      |                                consulta                                
+----------+--------------+------------------+------------------------------------------------------------------------
+       13 | 00:00:00.056 | CPU (sin espera) | SELECT ciudad, count(*) AS ventas, sum(importe) AS total FROM ventas W
+(1 row)
+
+ activas | total | max_conexiones 
+---------+-------+----------------
+      15 |    17 | 100
+(1 row)
+
+[Monitor t=8 s] Uso de CPU y memoria del contenedor (docker stats):
+practicaPostgres  CPU=394.10%  MEM=59.73MiB / 15.71GiB
+progress: 2.0 s, 282.5 tps, lat 55.371 ms stddev 8.564, 0 failed
+progress: 4.0 s, 289.0 tps, lat 55.361 ms stddev 8.604, 0 failed
+progress: 6.0 s, 292.5 tps, lat 54.787 ms stddev 7.290, 0 failed
+progress: 8.0 s, 286.0 tps, lat 55.978 ms stddev 9.347, 0 failed
+progress: 10.0 s, 288.0 tps, lat 55.416 ms stddev 8.459, 0 failed
+progress: 12.0 s, 294.5 tps, lat 54.228 ms stddev 7.006, 0 failed
+progress: 14.0 s, 294.4 tps, lat 54.341 ms stddev 7.516, 0 failed
+progress: 16.0 s, 296.5 tps, lat 54.206 ms stddev 5.894, 0 failed
+progress: 18.0 s, 296.1 tps, lat 53.922 ms stddev 7.426, 0 failed
+progress: 20.0 s, 295.5 tps, lat 54.300 ms stddev 8.673, 0 failed
+number of transactions actually processed: 5846
+latency average = 54.766 ms
+tps = 291.845713 (without initial connection time)
+percentiles: p50=54.9 ms  p95=67.9 ms  p99=75.4 ms  (n=5846)
+
+== Fase 2: DIAGNÓSTICO
+-- Consultas más costosas (pg_stat_statements):
+ llamadas | tiempo_total_ms | promedio_ms | max_ms | bloques_leidos |                                          consulta                                          
+----------+-----------------+-------------+--------+----------------+--------------------------------------------------------------------------------------------
+     5846 |          288383 |       49.33 |  81.82 |        2467060 | SELECT ciudad, count(*) AS ventas, sum(importe) AS total FROM ventas WHERE to_char(fecha_v
+        1 |               1 |        0.98 |   0.98 |            287 | DROP INDEX IF EXISTS idx_ventas_fecha
+        1 |               1 |        0.62 |   0.62 |              0 | SELECT pg_stat_statements_reset()
+(3 rows)
+
+-- Plan de ejecución de la consulta sospechosa:
+                                                      QUERY PLAN                                                      
+----------------------------------------------------------------------------------------------------------------------
+ GroupAggregate  (cost=1306.96..1309.52 rows=5 width=49) (actual time=13.561..13.880 rows=5 loops=1)
+   Group Key: ciudad
+   Buffers: shared hit=425
+   ->  Sort  (cost=1306.96..1307.58 rows=250 width=16) (actual time=13.478..13.577 rows=2219 loops=1)
+         Sort Key: ciudad
+         Sort Method: quicksort  Memory: 176kB
+         Buffers: shared hit=425
+         ->  Seq Scan on ventas  (cost=0.00..1297.00 rows=250 width=16) (actual time=0.072..12.859 rows=2219 loops=1)
+               Filter: (to_char((fecha_venta)::timestamp with time zone, 'YYYY-MM'::text) = '2026-01'::text)
+               Rows Removed by Filter: 47781
+               Buffers: shared hit=422
+ Planning:
+   Buffers: shared hit=126
+ Planning Time: 0.393 ms
+ Execution Time: 13.957 ms
+(15 rows)
+
+-- Consultas registradas como lentas (> log_min_duration_statement) en el log del servidor:
+   total: 2603
+2026-12-18 04:30:02.224 UTC [269] LOG:  duration: 55.816 ms  statement: SELECT ciudad, count(*) AS ventas, sum(importe) AS total
+2026-12-18 04:30:02.224 UTC [275] LOG:  duration: 55.557 ms  statement: SELECT ciudad, count(*) AS ventas, sum(importe) AS total
+
+== Fase 3: MITIGACIÓN — índice sin bloquear escrituras + consulta reescrita por rango
+CREATE INDEX
+ANALYZE
+                                                                 QUERY PLAN                                                                 
+--------------------------------------------------------------------------------------------------------------------------------------------
+ Sort  (cost=507.93..507.95 rows=5 width=49) (actual time=1.435..1.436 rows=5 loops=1)
+   Sort Key: ciudad
+   Sort Method: quicksort  Memory: 25kB
+   Buffers: shared hit=422
+   ->  HashAggregate  (cost=507.81..507.88 rows=5 width=49) (actual time=1.402..1.405 rows=5 loops=1)
+         Group Key: ciudad
+         Batches: 1  Memory Usage: 24kB
+         Buffers: shared hit=419
+         ->  Bitmap Heap Scan on ventas  (cost=35.30..490.98 rows=2245 width=16) (actual time=0.165..0.901 rows=2219 loops=1)
+               Recheck Cond: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+               Heap Blocks: exact=416
+               Buffers: shared hit=419
+               ->  Bitmap Index Scan on idx_ventas_fecha  (cost=0.00..34.74 rows=2245 width=0) (actual time=0.122..0.122 rows=2219 loops=1)
+                     Index Cond: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+                     Buffers: shared hit=3
+ Planning:
+   Buffers: shared hit=163 read=1
+   I/O Timings: shared read=0.009
+ Planning Time: 0.472 ms
+ Execution Time: 1.510 ms
+(20 rows)
+
+
+== Fase 4: VALIDACIÓN — misma carga (16 usuarios, 20 s) con la consulta optimizada
+[Monitor t=8 s] Sesiones activas por consulta (pg_stat_activity):
+ sesiones | duracion_max |     esperas      |                                consulta                                
+----------+--------------+------------------+------------------------------------------------------------------------
+        5 | 00:00:00.002 | CPU (sin espera) | SELECT ciudad, count(*) AS ventas, sum(importe) AS total FROM ventas W
+(1 row)
+
+ activas | total | max_conexiones 
+---------+-------+----------------
+       7 |    17 | 100
+(1 row)
+
+[Monitor t=8 s] Uso de CPU y memoria del contenedor (docker stats):
+practicaPostgres  CPU=394.89%  MEM=59.71MiB / 15.71GiB
+progress: 2.0 s, 3777.2 tps, lat 4.200 ms stddev 2.132, 0 failed
+progress: 4.0 s, 3805.9 tps, lat 4.200 ms stddev 2.083, 0 failed
+progress: 6.0 s, 3837.7 tps, lat 4.162 ms stddev 2.059, 0 failed
+progress: 8.0 s, 3784.7 tps, lat 4.222 ms stddev 2.121, 0 failed
+progress: 10.0 s, 3766.1 tps, lat 4.243 ms stddev 2.178, 0 failed
+progress: 12.0 s, 3778.3 tps, lat 4.227 ms stddev 2.026, 0 failed
+progress: 14.0 s, 3804.0 tps, lat 4.201 ms stddev 1.959, 0 failed
+progress: 16.0 s, 3726.0 tps, lat 4.290 ms stddev 2.028, 0 failed
+progress: 18.0 s, 3793.5 tps, lat 4.212 ms stddev 2.046, 0 failed
+progress: 20.0 s, 3769.9 tps, lat 4.236 ms stddev 2.019, 0 failed
+number of transactions actually processed: 75703
+latency average = 4.219 ms
+tps = 3785.898472 (without initial connection time)
+percentiles: p50=4.0 ms  p95=8.0 ms  p99=9.5 ms  (n=75703)
+ llamadas | tiempo_total_ms | promedio_ms | max_ms |                                          consulta                                          
+----------+-----------------+-------------+--------+--------------------------------------------------------------------------------------------
+    75703 |          114023 |        1.51 |  12.93 | SELECT ciudad, count(*) AS ventas, sum(importe) AS total FROM ventas WHERE fecha_venta >= 
+(1 row)
+
+-- Consultas lentas registradas tras la mitigación: 0

@@ -1,0 +1,12 @@
+# =====================================================================
+# Programación en Linux/macOS/WSL con cron (crontab -e). Ajustar /ruta/...
+# Las credenciales de MongoDB se leen de un archivo FUERA del repositorio,
+# legible solo por el usuario (chmod 600 ~/.bdventas.env), con el contenido:
+#   export MONGO_USUARIO=...
+#   export MONGO_CLAVE=...
+# =====================================================================
+# min hora día mes día_semana  comando
+0 2 * * *  /ruta/unidad4/automatizacion/respaldo_postgresql.sh >> /ruta/unidad4/automatizacion/respaldos/cron.log 2>&1
+5 2 * * *  . "$HOME/.bdventas.env" && /ruta/unidad4/automatizacion/respaldo_mongodb.sh >> /ruta/unidad4/automatizacion/respaldos/cron.log 2>&1
+30 2 * * 0 . "$HOME/.bdventas.env" && /ruta/unidad4/automatizacion/restaurar_prueba.sh >> /ruta/unidad4/automatizacion/respaldos/cron.log 2>&1
+0 * * * *  /ruta/unidad4/automatizacion/verificar_alertas.sh >> /ruta/unidad4/automatizacion/respaldos/cron.log 2>&1
