@@ -1,0 +1,256 @@
+
+== 1. ANTES: búsqueda por cliente y por estado + fecha SIN índices específicos
+[
+  '_id_'
+]
+{
+  planGanador: 'COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 20,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 13
+}
+{
+  planGanador: 'COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 666,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 16
+}
+{
+  prueba: 'cliente, sin índice',
+  n: 300,
+  promedio_ms: 13.318,
+  p50_ms: 12.936,
+  p95_ms: 15.45,
+  p99_ms: 16.655,
+  max_ms: 21.703,
+  ops_por_seg: 75
+}
+{
+  prueba: 'estado+fecha, sin índice',
+  n: 300,
+  promedio_ms: 19.061,
+  p50_ms: 18.654,
+  p95_ms: 22.693,
+  p99_ms: 26.296,
+  max_ms: 28.371,
+  ops_por_seg: 52.4
+}
+
+== Inserción de prueba ANTES de agregar índices (5 lotes de 10,000 documentos)
+{
+  configuracion: 'solo _id (1 índice)',
+  indices: 1,
+  lote: 10000,
+  mediana_ms: 55.04,
+  tiempos_ms: [
+    67.6,
+    55,
+    56.6,
+    52.9,
+    51.1
+  ]
+}
+
+== 2. Se crean un índice simple y uno compuesto (guía 4.3.1 y 4.3.2)
+[
+  '_id_',
+  'idcliente_1',
+  'estado_1_fecha_venta_-1'
+]
+
+== 3. DESPUÉS: mismas consultas
+{
+  planGanador: 'FETCH <- IXSCAN(idcliente_1)',
+  planesRechazados: 0,
+  nReturned: 20,
+  totalKeysExamined: 20,
+  totalDocsExamined: 20,
+  executionTimeMillis: 1
+}
+{
+  planGanador: 'FETCH <- IXSCAN(estado_1_fecha_venta_-1)',
+  planesRechazados: 0,
+  nReturned: 666,
+  totalKeysExamined: 666,
+  totalDocsExamined: 666,
+  executionTimeMillis: 2
+}
+{
+  prueba: 'cliente, con índice',
+  n: 300,
+  promedio_ms: 1.242,
+  p50_ms: 1.209,
+  p95_ms: 1.586,
+  p99_ms: 2.005,
+  max_ms: 2.794,
+  ops_por_seg: 803.4
+}
+{
+  prueba: 'estado+fecha, con índice',
+  n: 300,
+  promedio_ms: 4.458,
+  p50_ms: 4.263,
+  p95_ms: 5.902,
+  p99_ms: 7.46,
+  max_ms: 8.569,
+  ops_por_seg: 224.1
+}
+
+== 4. Costo de escritura con 3 índices y con 5 índices
+{
+  configuracion: '_id + idcliente + estado_fecha (3 índices)',
+  indices: 3,
+  lote: 10000,
+  mediana_ms: 88.46,
+  tiempos_ms: [
+    92.6,
+    88.5,
+    87.3,
+    88.6,
+    84.7
+  ]
+}
+{
+  configuracion: '_id + 4 secundarios (5 índices)',
+  indices: 5,
+  lote: 10000,
+  mediana_ms: 114.96,
+  tiempos_ms: [
+    120.9,
+    112.3,
+    115,
+    106.8,
+    123
+  ]
+}
+{
+  datosMB: 5.15,
+  almacenamientoMB: 1.94,
+  indicesMB: 2.82,
+  tamanoPorIndiceKB: {
+    _id_: 900,
+    idcliente_1: 292,
+    'estado_1_fecha_venta_-1': 576,
+    ciudad_1: 280,
+    importe_1: 844
+  }
+}
+
+== 5. Cuándo NO crear índices: estado tiene 2 valores (70% Pagada / 30% Pendiente)
+En MongoDB 8.0, si existe un índice aplicable, el planificador no evalúa COLLSCAN como candidato:
+{
+  planGanador: 'FETCH <- IXSCAN(estado_1_fecha_venta_-1)',
+  planesRechazados: 0,
+  nReturned: 35002,
+  totalKeysExamined: 35002,
+  totalDocsExamined: 35002,
+  executionTimeMillis: 63
+}
+{
+  planGanador: 'COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 35002,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 17
+}
+{
+  prueba: 'estado=Pagada usando índice',
+  n: 50,
+  promedio_ms: 158.198,
+  p50_ms: 157.196,
+  p95_ms: 180.417,
+  p99_ms: 183.617,
+  max_ms: 183.617,
+  ops_por_seg: 6.3
+}
+{
+  prueba: 'estado=Pagada con COLLSCAN ($natural)',
+  n: 50,
+  promedio_ms: 128.806,
+  p50_ms: 127.107,
+  p95_ms: 156.085,
+  p99_ms: 167.257,
+  max_ms: 167.257,
+  ops_por_seg: 7.8
+}
+{
+  planGanador: 'FETCH <- IXSCAN(ciudad_1)',
+  planesRechazados: 0,
+  nReturned: 10000,
+  totalKeysExamined: 10000,
+  totalDocsExamined: 10000,
+  executionTimeMillis: 14
+}
+{
+  prueba: 'ciudad=Culiacan usando índice',
+  n: 50,
+  promedio_ms: 33.327,
+  p50_ms: 33.529,
+  p95_ms: 39.545,
+  p99_ms: 40.79,
+  max_ms: 40.79,
+  ops_por_seg: 30
+}
+{
+  prueba: 'ciudad=Culiacan con COLLSCAN',
+  n: 50,
+  promedio_ms: 38.989,
+  p50_ms: 39.546,
+  p95_ms: 44.855,
+  p99_ms: 46.253,
+  max_ms: 46.253,
+  ops_por_seg: 25.6
+}
+
+== Uso real de cada índice ($indexStats) durante el laboratorio
+[
+  {
+    indice: 'ciudad_1',
+    usos: Long('60')
+  },
+  {
+    indice: 'estado_1_fecha_venta_-1',
+    usos: Long('370')
+  },
+  {
+    indice: '_id_',
+    usos: Long('15')
+  },
+  {
+    indice: 'importe_1',
+    usos: Long('0')
+  },
+  {
+    indice: 'idcliente_1',
+    usos: Long('310')
+  }
+]
+
+== 6. Conjunto mínimo propuesto: _id + idcliente_1 + estado_1_fecha_venta_-1
+[
+  {
+    nombre: '_id_',
+    clave: {
+      _id: 1
+    }
+  },
+  {
+    nombre: 'idcliente_1',
+    clave: {
+      idcliente: 1
+    }
+  },
+  {
+    nombre: 'estado_1_fecha_venta_-1',
+    clave: {
+      estado: 1,
+      fecha_venta: -1
+    }
+  }
+]
+Documentos: 50000 | max _id: 50000

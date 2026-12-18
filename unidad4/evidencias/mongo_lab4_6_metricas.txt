@@ -1,0 +1,123 @@
+
+== 31.a Disponibilidad
+{
+  ping: 1,
+  version: '8.0.40',
+  host: 'd66c40f7a8a8',
+  tiempoActivoSeg: 1371,
+  topologia: 'standalone (sin réplicas: no hay métrica de retraso de replicación)'
+}
+
+== 31.b Almacenamiento
+{
+  base: 'BDventas',
+  colecciones: Long('5'),
+  documentos: Long('102501'),
+  datosMB: 13.51,
+  almacenamientoMB: 4.41,
+  indicesMB: 4.34,
+  totalMB: 8.76,
+  discoUsadoPct: 77.1,
+  discoTotalGB: 252
+}
+  Clientes               docs=  2500  datos=0.23 MB  almacenamiento=0.07 MB  índices=2 (0.14 MB)
+  Ventas                 docs= 50000  datos=5.15 MB  almacenamiento=1.95 MB  índices=4 (2.82 MB)
+  Contadores             docs=     1  datos=0 MB  almacenamiento=0.04 MB  índices=1 (0.02 MB)
+  VentasDesnormalizadas  docs= 50000  datos=8.13 MB  almacenamiento=2.36 MB  índices=3 (1.36 MB)
+
+== 31.c Conexiones
+{
+  actuales: 4,
+  disponibles: 7996,
+  activas: 1,
+  usoPct: 0.05,
+  totalCreadas: 405,
+  rechazadas: 0
+}
+
+== 31.d Operaciones y latencia promedio por tipo (contadores acumulados)
+{
+  insert: Long('305040'),
+  query: Long('59110'),
+  update: Long('30679'),
+  delete: Long('15'),
+  getmore: Long('2411'),
+  command: Long('1303')
+}
+{
+  reads: {
+    operaciones: Long('61516'),
+    latenciaPromedio_ms: 6.822
+  },
+  writes: {
+    operaciones: Long('30672'),
+    latenciaPromedio_ms: 0.23
+  },
+  commands: {
+    operaciones: Long('1370'),
+    latenciaPromedio_ms: 1.248
+  }
+}
+
+== 31.e Memoria y caché WiredTiger
+{
+  residenteMB: 341,
+  cacheEnUsoMB: 59.74,
+  cacheMaximaMB: 7531,
+  cacheUsoPct: 0.79,
+  cacheSuciaPct: 0.009,
+  paginasLeidasDesdeDisco: 693,
+  paginasSolicitadas: 9575179
+}
+{
+  colaEspera: {
+    total: 0,
+    readers: 0,
+    writers: 0
+  }
+}
+
+== 31.f Operaciones activas (currentOp) y uso de índices ($indexStats)
+[]
+  Clientes               _id_                         usos=735951
+  Clientes               correo_1                     usos=0
+  Ventas                 fecha_venta_1                usos=13009
+  Ventas                 estado_1_fecha_venta_-1      usos=1244
+  Ventas                 idcliente_1                  usos=310
+  Ventas                 _id_                         usos=70
+  Contadores             _id_                         usos=14357
+  VentasDesnormalizadas  _id_                         usos=1
+  VentasDesnormalizadas  estado_1_fecha_venta_-1      usos=41
+  VentasDesnormalizadas  cliente.idcliente_1          usos=61
+
+== 31.g Perfilador de consultas lentas
+{
+  was: 0,
+  slowms: 50,
+  sampleRate: 1,
+  ok: 1
+}
+Documentos en system.profile: 0
+
+== 4.6.7 Validación de integridad (en MongoDB no existe DBCC; se usa validate)
+{
+  coleccion: 'BDventas.Ventas',
+  valida: true,
+  registros: 50000,
+  indices: 4,
+  clavesPorIndice: {
+    _id_: 50000,
+    'estado_1_fecha_venta_-1': 50000,
+    fecha_venta_1: 50000,
+    idcliente_1: 50000
+  },
+  errores: [],
+  advertencias: []
+}
+
+== 33. Evaluación de reglas de alerta (OK / ALERTA)
+  A1 Conexiones >= 80% del máximo                valor=0.05 %     OK
+  A2 Operaciones > 100 ms en 5 min (profiler)    valor=0          OK
+  A3 Disco usado >= 85 %                         valor=77.1 %     OK
+  A4 Caché WiredTiger sucia >= 5 %               valor=0.009 %    OK
+  A5 Conexiones rechazadas                       valor=0          OK

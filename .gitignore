@@ -1,0 +1,6 @@
+# Respaldos generados por los scripts del Lab 4.7: no se publican en el repositorio
+unidad4/automatizacion/respaldos/
+
+# Archivos de credenciales locales (nunca se suben)
+*.env
+.bdventas_mongo.xml

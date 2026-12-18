@@ -1,0 +1,126 @@
+Pager usage is off.
+== 31.a Disponibilidad
+        fecha_consulta         |        inicio_servicio        | tiempo_activo | es_replica 
+-------------------------------+-------------------------------+---------------+------------
+ 2026-12-18 04:39:30.100159+00 | 2026-12-18 04:27:56.753089+00 | 00:11:33      | f
+(1 row)
+
+/var/run/postgresql:5432 - accepting connections
+== 31.b Almacenamiento: tamaño de bases, tablas e índices
+       base       | tamano  
+------------------+---------
+ bdventas         | 16 MB
+ bdventas_restore | 13 MB
+ postgres         | 7582 kB
+(3 rows)
+
+ tabla  |  datos  | indices |  total  
+--------+---------+---------+---------
+ ventas | 3376 kB | 5600 kB | 9008 kB
+(1 row)
+
+   Filesystem      Size  Used Avail Use% Mounted on
+   /dev/vda        252G   12G   58G  17% /var/lib/postgresql/data
+ wal_en_disco | segmentos_wal 
+--------------+---------------
+ 176 MB       |            11
+(1 row)
+
+== 31.c Conexiones
+       estado       | sesiones 
+--------------------+----------
+ (proceso de fondo) |        5
+ active             |        1
+(2 rows)
+
+ conexiones_cliente | maximo | pct_uso 
+--------------------+--------+---------
+                  1 |    100 |     1.0
+(1 row)
+
+== 31.d Operaciones, caché y errores (contadores acumulados)
+ xact_commit | xact_rollback | pct_rollback | bloques_desde_disco | bloques_en_cache | cache_hit_pct | tup_returned | tup_fetched | tup_inserted | tup_updated | tup_deleted | deadlocks | temp_files | temp_bytes | stats_reset 
+-------------+---------------+--------------+---------------------+------------------+---------------+--------------+-------------+--------------+-------------+-------------+-----------+------------+------------+-------------
+      175264 |            11 |        0.006 |                3752 |         76743555 |        100.00 |   1353790054 |   332715906 |       500538 |         199 |         355 |         1 |         14 | 8432 kB    | 
+(1 row)
+
+ wal_records | wal_generado |          stats_reset          
+-------------+--------------+-------------------------------
+     2086385 | 194 MB       | 2026-12-18 04:11:10.358918+00
+(1 row)
+
+== 31.e Consultas activas (excepto esta sesión)
+ pid | usename | state | duracion | wait_event_type | wait_event | consulta 
+-----+---------+-------+----------+-----------------+------------+----------
+(0 rows)
+
+== 31.f Tablas: lecturas secuenciales vs por índice, tuplas muertas, mantenimiento
+ relname | seq_scan | idx_scan | n_live_tup | n_dead_tup |          last_vacuum          |       last_autovacuum        |         last_analyze          |       last_autoanalyze        
+---------+----------+----------+------------+------------+-------------------------------+------------------------------+-------------------------------+-------------------------------
+ ventas  |    20345 |    83198 |      50000 |          3 | 2026-12-18 04:31:45.906499+00 | 2026-12-18 04:20:41.35912+00 | 2026-12-18 04:31:45.965414+00 | 2026-12-18 04:13:41.253188+00
+(1 row)
+
+         indice          | usos  | tamano  
+-------------------------+-------+---------
+ idx_ventas_fecha        | 82543 | 360 kB
+ idx_ventas_estado_fecha |   302 | 1496 kB
+ idx_ventas_cliente      |   301 | 1512 kB
+ ventas_pkey             |    52 | 2208 kB
+(4 rows)
+
+== 31.g Consultas con mayor tiempo acumulado (pg_stat_statements)
+ llamadas | total_ms | promedio_ms | filas  |                                consulta                                
+----------+----------+-------------+--------+------------------------------------------------------------------------
+    75703 |   114023 |        1.51 | 378515 | SELECT ciudad, count(*) AS ventas, sum(importe) AS total FROM ventas W
+        4 |      449 |      112.22 | 200000 | COPY public.ventas (id, idcliente, fecha_venta, importe, estado, ciuda
+      336 |      154 |        0.46 |    336 | SELECT "public".bt_index_check(index := c.oid, heapallindexed := $1 ) 
+        2 |      132 |       65.75 |      0 | VACUUM (VERBOSE, ANALYZE) ventas
+        1 |       43 |       43.37 |      4 | SELECT c.relname AS indice, $1 AS resultado_bt_index_check FROM pg_ind
+(5 rows)
+
+== 4.6.7 Verificación de integridad (en PostgreSQL no existe DBCC; se usa amcheck)
+CREATE EXTENSION
+psql:/tmp/lab/lab4_6_metricas.sql:60: NOTICE:  extension "amcheck" already exists, skipping
+         indice          | resultado_bt_index_check 
+-------------------------+--------------------------
+ ventas_pkey             | sin errores
+ idx_ventas_cliente      | sin errores
+ idx_ventas_estado_fecha | sin errores
+ idx_ventas_fecha        | sin errores
+(4 rows)
+
+ problemas_en_tabla 
+--------------------
+                  0
+(1 row)
+
+   pg_amcheck terminó con código de salida 0
+-- VACUUM VERBOSE: mantenimiento (no valida estructura; informa páginas y tuplas)
+psql:/tmp/lab/lab4_6_metricas.sql:68: INFO:  vacuuming "bdventas.public.ventas"
+psql:/tmp/lab/lab4_6_metricas.sql:68: INFO:  launched 2 parallel vacuum workers for index cleanup (planned: 2)
+psql:/tmp/lab/lab4_6_metricas.sql:68: INFO:  finished vacuuming "bdventas.public.ventas": index scans: 0
+pages: 0 removed, 422 remain, 2 scanned (0.47% of total)
+tuples: 0 removed, 50000 remain, 0 are dead but not yet removable
+removable cutoff: 935, which was 0 XIDs old when operation ended
+frozen: 0 pages from table (0.00% of total) had 0 tuples frozen
+index scan bypassed: 1 pages from table (0.24% of total) have 3 dead item identifiers
+I/O timings: read: 0.000 ms, write: 0.000 ms
+avg read rate: 0.000 MB/s, avg write rate: 0.000 MB/s
+buffer usage: 18 hits, 0 misses, 0 dirtied
+WAL usage: 0 records, 0 full page images, 0 bytes
+system usage: CPU: user: 0.00 s, system: 0.00 s, elapsed: 0.00 s
+psql:/tmp/lab/lab4_6_metricas.sql:68: INFO:  analyzing "public.ventas"
+psql:/tmp/lab/lab4_6_metricas.sql:68: INFO:  "ventas": scanned 422 of 422 pages, containing 50000 live rows and 3 dead rows; 30000 rows in sample, 50000 estimated total rows
+VACUUM
+== 33. Evaluación de reglas de alerta (OK / ALERTA)
+                  regla                  |  valor   |        estado         
+-----------------------------------------+----------+-----------------------
+ A1 Conexiones >= 80% del máximo         | 1.0 %    | OK
+ A2 Consultas activas > 30 s             | 0        | OK
+ A4 Cache hit < 95 %                     | 100.00 % | OK
+ A5 Sesiones idle in transaction > 5 min | 0        | OK
+ A6 Deadlocks acumulados                 | 1        | REVISAR (informativa)
+(5 rows)
+
+-- A3 Espacio libre en disco < 15 %:
+   libre=22 %  ->  OK

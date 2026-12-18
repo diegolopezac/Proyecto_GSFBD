@@ -1,0 +1,153 @@
+
+== 0. Motor, versión y configuración relevante
+{
+  version: '8.0.40',
+  motorAlmacenamiento: 'wiredTiger',
+  cacheWiredTigerConfiguradaMB: 7531,
+  memoriaHostMB: Long('16087'),
+  nucleos: 4,
+  topologia: 'standalone (sin réplicas)'
+}
+
+== 1. Índices existentes (línea base: solo _id)
+[
+  {
+    v: 2,
+    key: {
+      _id: 1
+    },
+    name: '_id_'
+  }
+]
+Documentos en db.Ventas: 50000 | en db.ventas (minúscula): 0
+
+== 2. Consulta por cliente: executionStats (guía 4.1.1)
+{
+  planGanador: 'COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 20,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 11
+}
+Documentos devueltos para idcliente 101: 20
+
+== 3. Tiempo de respuesta repetido: 300 ejecuciones, cliente aleatorio 1..2500
+{
+  prueba: 'find({idcliente}) sin índice',
+  n: 300,
+  promedio_ms: 14.746,
+  p50_ms: 13.828,
+  p95_ms: 20.204,
+  p99_ms: 21.487,
+  max_ms: 25.065,
+  ops_por_seg: 67.8
+}
+
+== 4. Throughput (guía 4.1.2): dos muestras de opcounters separadas por una carga conocida
+{
+  consultas_en_intervalo: 1000,
+  segundos: 13.358,
+  consultas_por_segundo: 74.9
+}
+opcounters acumulados:
+{
+  insert: Long('50000'),
+  query: Long('1330'),
+  update: Long('11'),
+  delete: Long('0'),
+  getmore: Long('0'),
+  command: Long('84')
+}
+
+== 5. Conexiones, memoria y caché WiredTiger (guía 4.1.3)
+{
+  conexiones: {
+    current: 5,
+    available: 7995,
+    totalCreated: 25,
+    rejected: 0,
+    active: 2,
+    queuedForEstablishment: Long('0'),
+    establishmentRateLimit: {
+      rejected: Long('0'),
+      exempted: Long('0'),
+      interruptedDueToClientDisconnect: Long('0')
+    },
+    threaded: 5,
+    exhaustIsMaster: Long('0'),
+    exhaustHello: Long('1'),
+    awaitingTopologyChanges: Long('1'),
+    loadBalanced: Long('0')
+  }
+}
+{
+  memoriaMB: {
+    bits: 64,
+    resident: 211,
+    virtual: 3664,
+    supported: true,
+    secureAllocByteCount: 0,
+    secureAllocBytesInPages: 0
+  }
+}
+{
+  cacheEnUsoMB: 14.73,
+  cacheMaximaMB: 7531,
+  cacheUsoPct: 0.2,
+  paginasLeidasHaciaCache: 27,
+  paginasSolicitadasACache: 103303
+}
+
+== 6. Operaciones activas (currentOp)
+[
+  {
+    opid: 38914,
+    op: 'command',
+    ns: 'admin.$cmd',
+    segundos: Long('7'),
+    descripcion: 'conn21'
+  },
+  {
+    opid: 44333,
+    op: 'command',
+    ns: 'admin.$cmd.aggregate',
+    segundos: Long('0'),
+    descripcion: 'conn23'
+  },
+  {
+    opid: 4102,
+    op: 'none',
+    ns: '',
+    segundos: undefined,
+    descripcion: 'Checkpointer'
+  },
+  {
+    opid: 3072,
+    op: 'none',
+    ns: '',
+    segundos: undefined,
+    descripcion: 'JournalFlusher'
+  }
+]
+
+== 7. Tamaño de la base y de la colección
+{
+  colecciones: Long('1'),
+  objetos: Long('50000'),
+  datosMB: 5.15,
+  almacenamientoMB: 1.74,
+  indicesMB: 0.51,
+  totalMB: 2.25
+}
+{
+  count: 50000,
+  tamanoPromedioDocBytes: 107,
+  datosMB: 5.15,
+  almacenamientoMB: 1.74,
+  nindexes: 1,
+  indicesMB: 0.51,
+  tamanoPorIndice: {
+    _id_: 536576
+  }
+}

@@ -1,0 +1,7 @@
+-- Mismo reporte reescrito con rango semiabierto (aprovecha idx_ventas_fecha)
+\set m random(1, 11)
+SELECT ciudad, count(*) AS ventas, sum(importe) AS total
+FROM ventas
+WHERE fecha_venta >= make_date(2026, :m, 1)
+  AND fecha_venta <  (make_date(2026, :m, 1) + INTERVAL '1 month')::date
+GROUP BY ciudad ORDER BY ciudad;

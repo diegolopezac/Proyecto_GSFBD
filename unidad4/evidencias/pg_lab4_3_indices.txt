@@ -1,0 +1,245 @@
+Pager usage is off.
+Timing is on.
+== 0. Función de apoyo: inserta lotes de prueba, mide tiempo y WAL, y los REVIERTE
+CREATE FUNCTION
+Time: 2.074 ms
+== 1. ANTES: búsqueda por cliente y por estado + fecha SIN índices específicos
+  indexname  
+-------------
+ ventas_pkey
+(1 row)
+
+Time: 1.992 ms
+                                              QUERY PLAN                                              
+------------------------------------------------------------------------------------------------------
+ Seq Scan on ventas  (cost=0.00..1047.00 rows=24 width=36) (actual time=0.152..2.178 rows=22 loops=1)
+   Filter: (idcliente = 101)
+   Rows Removed by Filter: 49978
+   Buffers: shared hit=422
+ Planning:
+   Buffers: shared hit=39
+ Planning Time: 0.155 ms
+ Execution Time: 2.199 ms
+(8 rows)
+
+Time: 2.891 ms
+                                                           QUERY PLAN                                                            
+---------------------------------------------------------------------------------------------------------------------------------
+ Seq Scan on ventas  (cost=0.00..1297.00 rows=1067 width=36) (actual time=0.007..3.008 rows=1096 loops=1)
+   Filter: ((fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date) AND ((estado)::text = 'Pendiente'::text))
+   Rows Removed by Filter: 48904
+   Buffers: shared hit=422
+ Planning:
+   Buffers: shared hit=16
+ Planning Time: 0.073 ms
+ Execution Time: 3.059 ms
+(8 rows)
+
+Time: 3.742 ms
+consulta_cliente.pgbench       clientes=1  n=300   promedio=   1.847 ms  p50=   1.774  p95=   2.093  p99=   3.580  max=   5.301 ms  throughput=    539.3 tps
+consulta_estado_fecha.pgbench  clientes=1  n=300   promedio=   3.026 ms  p50=   2.968  p95=   3.617  p99=   4.320  max=   5.569 ms  throughput=    329.6 tps
+-- Inserción de prueba ANTES de agregar índices (5 lotes de 10,000 filas, revertidos)
+      configuracion      | mediana_ms | wal_kb_promedio 
+-------------------------+------------+-----------------
+ PK solamente (1 índice) |      28.82 |            1625
+(1 row)
+
+Time: 155.537 ms
+== 2. Se crean un índice simple y uno compuesto (guía 4.3.1 y 4.3.2)
+CREATE INDEX
+Time: 23.258 ms
+CREATE INDEX
+Time: 47.624 ms
+ANALYZE
+Time: 59.889 ms
+== 3. DESPUÉS: mismas consultas
+                                                         QUERY PLAN                                                          
+-----------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas  (cost=4.48..88.63 rows=24 width=36) (actual time=0.023..0.047 rows=22 loops=1)
+   Recheck Cond: (idcliente = 101)
+   Heap Blocks: exact=21
+   Buffers: shared hit=21 read=2
+   ->  Bitmap Index Scan on idx_ventas_cliente  (cost=0.00..4.47 rows=24 width=0) (actual time=0.016..0.016 rows=22 loops=1)
+         Index Cond: (idcliente = 101)
+         Buffers: shared read=2
+ Planning:
+   Buffers: shared hit=20 read=2
+ Planning Time: 0.152 ms
+ Execution Time: 0.064 ms
+(11 rows)
+
+Time: 0.472 ms
+                                                                QUERY PLAN                                                                 
+-------------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas  (cost=22.77..930.50 rows=1136 width=36) (actual time=0.115..0.532 rows=1096 loops=1)
+   Recheck Cond: (((estado)::text = 'Pendiente'::text) AND (fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+   Heap Blocks: exact=391
+   Buffers: shared hit=391 read=3
+   ->  Bitmap Index Scan on idx_ventas_estado_fecha  (cost=0.00..22.49 rows=1136 width=0) (actual time=0.073..0.073 rows=1096 loops=1)
+         Index Cond: (((estado)::text = 'Pendiente'::text) AND (fecha_venta >= '2026-01-01'::date) AND (fecha_venta < '2026-02-01'::date))
+         Buffers: shared read=3
+ Planning Time: 0.057 ms
+ Execution Time: 0.582 ms
+(9 rows)
+
+Time: 0.787 ms
+consulta_cliente.pgbench       clientes=1  n=300   promedio=   0.124 ms  p50=   0.099  p95=   0.246  p99=   0.349  max=   1.124 ms  throughput=   7950.6 tps
+consulta_estado_fecha.pgbench  clientes=1  n=300   promedio=   0.952 ms  p50=   0.931  p95=   1.054  p99=   1.426  max=   2.700 ms  throughput=   1045.7 tps
+== 4. Costo de escritura: inserciones con 3 índices y con 5 índices
+              configuracion              | mediana_ms | wal_kb_promedio 
+-----------------------------------------+------------+-----------------
+ PK + cliente + estado_fecha (3 índices) |      56.92 |            3066
+(1 row)
+
+Time: 299.262 ms
+CREATE INDEX
+Time: 29.131 ms
+CREATE INDEX
+Time: 25.062 ms
+         configuracion          | mediana_ms | wal_kb_promedio 
+--------------------------------+------------+-----------------
+ PK + 4 secundarios (5 índices) |     105.71 |            4615
+(1 row)
+
+Time: 546.545 ms
+-- Efecto colateral: los lotes revertidos dejan tuplas muertas (MVCC) y la tabla crece
+ n_live_tup | n_dead_tup | datos 
+------------+------------+-------
+      50000 |     150000 | 13 MB
+(1 row)
+
+Time: 1.340 ms
+VACUUM
+Time: 75.527 ms
+ n_live_tup | n_dead_tup |  datos  
+------------+------------+---------
+      50000 |          0 | 3376 kB
+(1 row)
+
+Time: 1.000 ms
+-- Espacio ocupado por cada índice
+         indice          | tamano  
+-------------------------+---------
+ idx_ventas_ciudad       | 704 kB
+ idx_ventas_cliente      | 1512 kB
+ idx_ventas_estado_fecha | 1496 kB
+ idx_ventas_importe      | 2520 kB
+ ventas_pkey             | 2208 kB
+(5 rows)
+
+Time: 1.079 ms
+  datos  | indices 
+---------+---------
+ 3376 kB | 8464 kB
+(1 row)
+
+Time: 0.422 ms
+== 5. Cuándo NO crear índices: estado tiene 2 valores (~50% cada uno)
+CREATE INDEX
+Time: 27.598 ms
+ANALYZE
+Time: 61.170 ms
+                                                             QUERY PLAN                                                             
+------------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas  (cost=287.14..1023.42 rows=25142 width=36) (actual time=0.483..3.010 rows=24972 loops=1)
+   Recheck Cond: ((estado)::text = 'Pagada'::text)
+   Heap Blocks: exact=422
+   Buffers: shared hit=422 read=23
+   ->  Bitmap Index Scan on idx_ventas_estado  (cost=0.00..280.86 rows=25142 width=0) (actual time=0.439..0.439 rows=24972 loops=1)
+         Index Cond: ((estado)::text = 'Pagada'::text)
+         Buffers: shared read=23
+ Planning:
+   Buffers: shared hit=24 read=1
+ Planning Time: 0.187 ms
+ Execution Time: 4.032 ms
+(11 rows)
+
+Time: 4.613 ms
+                                                            QUERY PLAN                                                            
+----------------------------------------------------------------------------------------------------------------------------------
+ Bitmap Heap Scan on ventas  (cost=148.64..693.79 rows=9852 width=36) (actual time=0.310..1.945 rows=9877 loops=1)
+   Recheck Cond: ((ciudad)::text = 'Culiacan'::text)
+   Heap Blocks: exact=422
+   Buffers: shared hit=433
+   ->  Bitmap Index Scan on idx_ventas_ciudad  (cost=0.00..146.18 rows=9852 width=0) (actual time=0.256..0.256 rows=9877 loops=1)
+         Index Cond: ((ciudad)::text = 'Culiacan'::text)
+         Buffers: shared hit=11
+ Planning Time: 0.086 ms
+ Execution Time: 2.396 ms
+(9 rows)
+
+Time: 2.761 ms
+-- Comparación: mismo filtro forzando lectura secuencial (solo diagnóstico)
+SET
+Time: 0.249 ms
+SET
+Time: 0.061 ms
+                                                 QUERY PLAN                                                 
+------------------------------------------------------------------------------------------------------------
+ Seq Scan on ventas  (cost=0.00..1047.00 rows=25142 width=36) (actual time=0.010..4.170 rows=24972 loops=1)
+   Filter: ((estado)::text = 'Pagada'::text)
+   Rows Removed by Filter: 25028
+   Buffers: shared hit=422
+ Planning Time: 0.071 ms
+ Execution Time: 5.142 ms
+(6 rows)
+
+Time: 5.490 ms
+RESET
+Time: 0.093 ms
+RESET
+Time: 0.048 ms
+-- Tiempo de respuesta real (incluye enviar ~25,000 filas al cliente): con índice vs sin índice
+consulta_estado.pgbench        clientes=1  n=100   promedio=  12.420 ms  p50=  12.165  p95=  14.275  p99=  15.289  max=  16.518 ms  throughput=     80.4 tps
+consulta_estado_seq.pgbench    clientes=1  n=100   promedio=  14.019 ms  p50=  13.699  p95=  16.927  p99=  18.790  max=  19.276 ms  throughput=     71.2 tps
+-- Uso real de cada índice (idx_scan) tras la carga de prueba
+         indice          | veces_usado 
+-------------------------+-------------
+ idx_ventas_ciudad       |           0
+ idx_ventas_cliente      |         301
+ idx_ventas_estado       |         100
+ idx_ventas_estado_fecha |         301
+ idx_ventas_importe      |           0
+ ventas_pkey             |          10
+(6 rows)
+
+Time: 1.142 ms
+== 6. Conjunto mínimo propuesto: PK + idx_ventas_cliente + idx_ventas_estado_fecha
+DROP INDEX
+Time: 1.491 ms
+DROP INDEX
+Time: 1.095 ms
+DROP INDEX
+Time: 1.061 ms
+DROP FUNCTION
+Time: 0.491 ms
+-- Sin idx_ventas_estado, un conteo por estado se resuelve con el prefijo del índice compuesto
+                                                                     QUERY PLAN                                                                      
+-----------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=883.13..883.14 rows=1 width=8) (actual time=2.897..2.898 rows=1 loops=1)
+   Buffers: shared hit=95
+   ->  Index Only Scan using idx_ventas_estado_fecha on ventas  (cost=0.29..820.28 rows=25142 width=0) (actual time=0.014..1.678 rows=24972 loops=1)
+         Index Cond: (estado = 'Pagada'::text)
+         Heap Fetches: 0
+         Buffers: shared hit=95
+ Planning:
+   Buffers: shared hit=9
+ Planning Time: 0.096 ms
+ Execution Time: 2.916 ms
+(10 rows)
+
+Time: 3.369 ms
+        indexname        |                                        indexdef                                         
+-------------------------+-----------------------------------------------------------------------------------------
+ ventas_pkey             | CREATE UNIQUE INDEX ventas_pkey ON public.ventas USING btree (id)
+ idx_ventas_cliente      | CREATE INDEX idx_ventas_cliente ON public.ventas USING btree (idcliente)
+ idx_ventas_estado_fecha | CREATE INDEX idx_ventas_estado_fecha ON public.ventas USING btree (estado, fecha_venta)
+(3 rows)
+
+Time: 0.760 ms
+ total_ventas | max_id | secuencia 
+--------------+--------+-----------
+        50000 |  50000 |     50000
+(1 row)
+
+Time: 2.883 ms

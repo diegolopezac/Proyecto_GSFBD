@@ -1,0 +1,6 @@
+fecha_inicio,motor,base,archivo,tamano_bytes,duracion_s,codigo_salida,sha256,estado
+2026-12-18 04:39:41,postgresql,bdventas,automatizacion/respaldos/bdventas_20261218_043941.dump,652355,0.45,0,9b2a538c77d47b74,OK
+2026-12-18 04:39:41,mongodb,BDventas,automatizacion/respaldos/BDventas_20261218_043941.archive.gz,2169100,0.54,0,a2a41dd8f6ece3e3,OK
+2026-12-18 04:39:45,postgresql,bdventas,automatizacion/respaldos/bdventas_20261218_043945.dump,0,0.04,1,-,FALLO
+2026-12-18 04:40:01,postgresql,bdventas,automatizacion/respaldos/bdventas_20261218_044001.dump,652355,0.46,0,6133719774021d6f,OK
+2026-12-18 04:40:01,mongodb,BDventas,automatizacion/respaldos/BDventas_20261218_044001.archive.gz,2169107,0.54,0,44fd8c7286f11c23,OK
