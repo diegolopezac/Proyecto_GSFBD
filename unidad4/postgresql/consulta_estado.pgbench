@@ -1,0 +1,2 @@
+-- Consulta poco selectiva: devuelve ~50% de la tabla
+SELECT * FROM ventas WHERE estado = 'Pagada';

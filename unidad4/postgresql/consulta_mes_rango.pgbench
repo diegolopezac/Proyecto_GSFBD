@@ -1,0 +1,5 @@
+-- Misma consulta reescrita: rango semiabierto + solo las columnas necesarias
+\set m random(1, 11)
+SELECT id, idcliente, importe FROM ventas
+WHERE fecha_venta >= make_date(2026, :m, 1)
+  AND fecha_venta <  (make_date(2026, :m, 1) + INTERVAL '1 month')::date;

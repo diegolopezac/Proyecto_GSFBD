@@ -1,0 +1,4 @@
+-- Misma consulta forzando lectura secuencial (solo para diagnóstico)
+SET enable_bitmapscan = off;
+SET enable_indexscan = off;
+SELECT * FROM ventas WHERE estado = 'Pagada';

@@ -1,0 +1,3 @@
+-- Consulta representativa: ventas de un cliente aleatorio (1..2000)
+\set id random(1, 2000)
+SELECT * FROM ventas WHERE idcliente = :id;

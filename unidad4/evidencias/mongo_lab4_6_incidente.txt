@@ -1,0 +1,182 @@
+== Fase 0: preparación — perfilador nivel 1 (registra operaciones >= 50 ms)
+{
+  was: 0,
+  slowms: 50,
+  sampleRate: 1,
+  ok: 1
+}
+[
+  '_id_',
+  'idcliente_1',
+  'estado_1_fecha_venta_-1'
+]
+
+== Fase 1: INCIDENTE simulado — 8 clientes ejecutan el reporte mensual durante 15 s
+[Monitor t≈6 s] CPU del contenedor: 399.91%  MEM=1.932GiB / 15.71GiB
+[Monitor t=6 s] operaciones activas sobre BDventas.Ventas: 7
+[
+  {
+    opid: 607357,
+    op: 'command',
+    ms_en_curso: 23,
+    planSummary: 'COLLSCAN',
+    cliente: '127.0.0.1:52182'
+  },
+  {
+    opid: 623736,
+    op: 'command',
+    ms_en_curso: 6,
+    planSummary: 'COLLSCAN',
+    cliente: '127.0.0.1:52314'
+  },
+  {
+    opid: 614529,
+    op: 'command',
+    ms_en_curso: 29,
+    planSummary: 'COLLSCAN',
+    cliente: '127.0.0.1:52224'
+  }
+]
+  consultas/s: incidente,2,157.9
+  consultas/s: incidente,4,165.0
+  consultas/s: incidente,6,158.9
+  consultas/s: incidente,8,163.3
+  consultas/s: incidente,10,167.7
+  consultas/s: incidente,12,164.5
+  consultas/s: incidente,14,171.0
+[
+  {
+    _id: 'incidente',
+    operaciones: 2485,
+    ops_por_seg: 165.7,
+    promedio_ms: 48.33,
+    p50_ms: 47.61,
+    p95_ms: 61.34,
+    p99_ms: 76.26
+  }
+]
+
+== Fase 2: DIAGNÓSTICO con el perfilador (system.profile) y explain
+[
+  {
+    _id: {
+      op: 'command',
+      plan: 'COLLSCAN'
+    },
+    lentas: 181,
+    promedio_ms: 56.16574585635359,
+    max_ms: 92,
+    docsExaminados: 50000,
+    clavesExaminadas: 0
+  }
+]
+{
+  command: {
+    pipeline: [
+      {
+        '$match': {
+          '$expr': {
+            '$eq': [
+              {
+                '$dateToString': {
+                  format: '%Y-%m',
+                  date: '$fecha_venta'
+                }
+              },
+              '2026-10'
+            ]
+          }
+        }
+      },
+      {
+        '$group': {
+          _id: '$ciudad',
+          ventas: {
+            '$sum': 1
+          },
+          total: {
+            '$sum': '$importe'
+          }
+        }
+      },
+      {
+        '$sort': {
+          _id: 1
+        }
+      }
+    ]
+  },
+  docsExamined: 50000,
+  nreturned: 5,
+  millis: 67,
+  planSummary: 'COLLSCAN'
+}
+{
+  planGanador: 'GROUP <- COLLSCAN',
+  planesRechazados: 0,
+  nReturned: 5,
+  totalKeysExamined: 0,
+  totalDocsExamined: 50000,
+  executionTimeMillis: 35,
+  etapasPipeline: '$cursor -> $sort'
+}
+
+== Fase 3: MITIGACIÓN — índice en fecha_venta + reporte reescrito por rango
+{
+  planGanador: 'GROUP <- FETCH <- IXSCAN(fecha_venta_1)',
+  planesRechazados: 0,
+  nReturned: 5,
+  totalKeysExamined: 2216,
+  totalDocsExamined: 2216,
+  executionTimeMillis: 5,
+  etapasPipeline: '$cursor -> $sort'
+}
+{ was: 0, slowms: 50, sampleRate: 1, ok: 1 }
+
+== Fase 4: VALIDACIÓN — misma carga (8 clientes, 15 s) con el reporte optimizado
+[Monitor t≈6 s] CPU del contenedor: 396.67%  MEM=1.981GiB / 15.71GiB
+[Monitor t=6 s] operaciones activas sobre BDventas.Ventas: 3
+[
+  {
+    opid: 883252,
+    op: 'command',
+    ms_en_curso: 2,
+    planSummary: 'IXSCAN { fecha_venta: 1 }',
+    cliente: '127.0.0.1:47702'
+  },
+  {
+    opid: 853585,
+    op: 'command',
+    ms_en_curso: 8,
+    planSummary: 'IXSCAN { fecha_venta: 1 }',
+    cliente: '127.0.0.1:47476'
+  },
+  {
+    opid: 857693,
+    op: 'command',
+    ms_en_curso: 3,
+    planSummary: 'IXSCAN { fecha_venta: 1 }',
+    cliente: '127.0.0.1:47508'
+  }
+]
+  consultas/s: mitigado,2,769.1
+  consultas/s: mitigado,4,823.0
+  consultas/s: mitigado,6,804.8
+  consultas/s: mitigado,8,858.1
+  consultas/s: mitigado,10,909.9
+  consultas/s: mitigado,12,936.9
+  consultas/s: mitigado,14,961.7
+[
+  {
+    _id: 'mitigado',
+    operaciones: 13008,
+    ops_por_seg: 867.2,
+    promedio_ms: 9.21,
+    p50_ms: 8.62,
+    p95_ms: 15.18,
+    p99_ms: 20.04
+  }
+]
+Operaciones lentas (>= 50 ms) registradas tras la mitigación: 0
+Perfilador desactivado (nivel 0).
+Colección MetricasCarga eliminada.
